@@ -18,6 +18,7 @@ canvas{display:block}
 #topbar{padding:calc(10px + env(safe-area-inset-top)) 12px 0;display:flex;justify-content:space-between;align-items:flex-start}
 #titleBadge{background:rgba(20,12,6,.72);border:1px solid rgba(255,210,140,.35);padding:6px 10px;border-radius:999px;font-size:12px;letter-spacing:.08em}
 #timer{background:rgba(20,12,6,.72);padding:6px 10px;border-radius:999px;font-size:12px}
+#hintBtn{pointer-events:auto;background:rgba(20,12,6,.85);color:#ffd166;border:1px solid #ffd166;border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer;font-family:inherit}
 #msg{margin:10px 12px 0;background:rgba(20,12,6,.82);border:1px solid rgba(255,210,140,.25);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.55;min-height:44px;pointer-events:none}
 #bottom{padding:0 10px calc(10px + env(safe-area-inset-bottom))}
 #hintLine{text-align:center;font-size:11px;opacity:.85;margin-bottom:6px;text-shadow:0 1px 3px #000}
@@ -58,7 +59,7 @@ canvas{display:block}
 <div id="vignette"></div>
 <div id="hud">
 <div>
-<div id="topbar"><div id="titleBadge">🔐 閉ざされた書斎</div><div id="timer">00:00</div></div>
+<div id="topbar"><div id="titleBadge">🔐 閉ざされた書斎</div><div style="display:flex;gap:8px;align-items:flex-start"><button id="hintBtn">💡ヒント</button><div id="timer">00:00</div></div></div>
 <div id="msg">ドラッグで見回して、気になるところをタップしてみよう。</div>
 </div>
 <div id="bottom">
@@ -74,8 +75,8 @@ canvas{display:block}
 <div style="font-size:44px">🗝️</div>
 <h1>閉ざされた書斎</h1>
 <p>目が覚めると、見知らぬ書斎に閉じ込められていた…。<br>部屋を調べて、5つの謎を解いて脱出しよう。</p>
-<p>👆 ドラッグで見回す<br>👆 タップで調べる<br>🎒 アイテムは選んで使う／組み合わせもできる</p>
-<p style="opacity:.8;font-size:12px">想定プレイ時間：5〜8分<br>バージョン：v6（明暗バランス調整版）</p>
+<p>👆 ドラッグで見回す<br>👆 タップで調べる<br>🎒 アイテムは選んで使う／組み合わせもできる<br>💡 詰まったらヒントボタン</p>
+<p style="opacity:.8;font-size:12px">想定プレイ時間：5〜8分<br>バージョン：v7（ヒント控えめ版）</p>
 <p style="opacity:.5;font-size:10px;margin-top:10px">Textures: Poly Haven / ambientCG (CC0)</p>
 <button class="btn" id="startBtn">スタート</button>
 </div>
@@ -86,6 +87,7 @@ canvas{display:block}
 <div style="font-size:44px">🎉</div>
 <h2>脱出成功！</h2>
 <p id="clearText"></p>
+<p id="clearHint" style="opacity:.75;font-size:12px"></p>
 <p>5つの謎をすべて解いたね。おつかれさま！</p>
 <button class="btn" onclick="location.reload()">もう一度遊ぶ</button>
 </div>
@@ -145,7 +147,7 @@ const pair=[selected,id].sort().join("+");
 if(pair==="battery+flashlight"){
 removeItem("battery"); removeItem("flashlight");
 S.hasLit=true; addItem("flashlight_lit"); selected="flashlight_lit";
-msg("電池と懐中電灯を組み合わせた！「光る懐中電灯」になった。暗い場所を照らしてみよう。");
+msg("電池と懐中電灯を組み合わせた！「光る懐中電灯」になった。");
 sfx.ok(); renderInv(); refreshDetail(); return;
 }
 msg("その2つは組み合わせられないみたい。"); sfx.ng();
@@ -464,12 +466,12 @@ function showDetail(oid){
 
   if(oid==="painting"){
     T.textContent="🖼️ 絵画「四つの星」";
-    X.textContent="金色の額縁の絵。夜空に4つの星が横一列に光っている。\n左から ― 🔵青　🟢緑　🔴赤　🟡黄 ― の順だ。\nなにかの順番のヒントかもしれない。覚えておこう：青→緑→赤→黄";
+    X.textContent="金色の額縁の絵。夜空に4つの星が横一列に光っている。";
     closeBtn();
   }
   else if(oid==="bookshelf"){
     T.textContent="📚 本棚";
-    X.textContent="小説や辞典がぎっしり。背表紙を調べたが鍵らしきものはない。\n机の引き出しの色ボタンと、絵画の星の並びが気になる…。";
+    X.textContent="小説や辞典がぎっしり。背表紙を調べたが、鍵らしきものは見当たらない。";
     closeBtn();
   }
   else if(oid==="clock"){
@@ -483,13 +485,13 @@ function showDetail(oid){
   }
   else if(oid==="desk"){
     T.textContent="🖊️ デスク";
-    X.textContent="立派な木のデスク。紙とペンがある。\n・手前の引き出しには色ボタンの鍵がついている\n・上には鍵付きの小箱\n・デスクの下は真っ暗で何も見えない（暗がりは別に調べられる）";
+    X.textContent="立派な木のデスク。紙とペンが置かれている。";
     closeBtn();
   }
   else if(oid==="drawer"){
     T.textContent="🗄️ デスクの引き出し";
     if(!S.drawerOpen){
-      X.textContent="引き出しには4色のボタン。絵画の星の順番（青→緑→赤→黄）どおりに押してみよう。押した順番がちがうとリセットされる。";
+      X.textContent="引き出しには4色のボタンがついている。押した順番がちがうとリセットされるようだ。";
       const dots=document.createElement("div"); dots.className="dots"; dots.id="colorDots"; dots.textContent="○○○○"; E.appendChild(dots);
       const row=document.createElement("div"); row.className="colorRow";
       [["blue","#3498db"],["green","#2ecc71"],["red","#e74c3c"],["yellow","#f1c40f"]].forEach(([name,col])=>{
@@ -500,7 +502,7 @@ function showDetail(oid){
       btn("リセット",()=>{S.colorSeq=[];updateDots();},"sub");
     } else if(!S.screwdriverTaken){
       X.textContent="引き出しが開いている。中にドライバーが入っている！";
-      btn("🪛 ドライバーを取る",()=>{ S.screwdriverTaken=true; addItem("screwdriver"); msg("ドライバーを手に入れた！ネジで留まった場所を探そう。"); sfx.pick(); refreshDetail(); });
+      btn("🪛 ドライバーを取る",()=>{ S.screwdriverTaken=true; addItem("screwdriver"); msg("ドライバーを手に入れた！"); sfx.pick(); refreshDetail(); });
     } else {
       X.textContent="引き出しは空っぽだ。"; 
     }
@@ -509,28 +511,28 @@ function showDetail(oid){
   else if(oid==="vent"){
     T.textContent="🌬️ 通気口";
     if(!S.ventOpen){
-      X.textContent="壁の高いところの通気口。4本のネジでしっかり留まっている。ドライバーがあれば外せそうだ。\n（インベントリでドライバーを選んでからボタンを押してね）";
+      X.textContent="壁の高いところの通気口。4本のネジでしっかり留まっている。";
       btn("🪛 ドライバーでネジを外す",()=>{
         if(selected!=="screwdriver"){ msg("ドライバーをインベントリで選んでから通気口を調べよう。"); sfx.ng(); return; }
-        S.ventOpen=true; vent.material=mat(0x7f8c8d); msg("ネジが外れた！通気口の中をのぞいてみよう。"); sfx.open(); refreshDetail();
+        S.ventOpen=true; vent.material=mat(0x7f8c8d); msg("ネジが外れた！"); sfx.open(); refreshDetail();
       });
     } else if(!S.smallKeyTaken){
       X.textContent="通気口の奥に何か光るものが…小さい鍵だ！";
-      btn("🔑 小さい鍵を取る",()=>{ S.smallKeyTaken=true; addItem("smallkey"); msg("小さい鍵を手に入れた！鍵穴のある小箱がデスクの上にあったね。"); sfx.pick(); refreshDetail(); });
+      btn("🔑 小さい鍵を取る",()=>{ S.smallKeyTaken=true; addItem("smallkey"); msg("小さい鍵を手に入れた！"); sfx.pick(); refreshDetail(); });
     } else { X.textContent="通気口の中はもう空っぽだ。"; }
     closeBtn();
   }
   else if(oid==="smallbox"){
     T.textContent="📦 鍵付きの小箱";
     if(!S.boxOpen){
-      X.textContent="デスクの上の木箱。小さな鍵穴がある。\n（インベントリで小さい鍵を選んでからボタンを押してね）";
+      X.textContent="デスクの上の木箱。小さな鍵穴がある。";
       btn("🔑 小さい鍵で開ける",()=>{
         if(selected!=="smallkey"){ msg("小さい鍵をインベントリで選んでから小箱を調べよう。"); sfx.ng(); return; }
-        S.boxOpen=true; msg("カチッ！小箱が開いた。中をのぞいてみよう。"); sfx.open(); refreshDetail();
+        S.boxOpen=true; msg("カチッ！小箱が開いた。"); sfx.open(); refreshDetail();
       });
     } else if(!S.batteryTaken){
       X.textContent="小箱の中に電池が入っている！";
-      btn("🔋 電池を取る",()=>{ S.batteryTaken=true; addItem("battery"); msg("電池を手に入れた！電池が必要なものは…懐中電灯かな？ソファもよく調べてみよう。"); sfx.pick(); refreshDetail(); });
+      btn("🔋 電池を取る",()=>{ S.batteryTaken=true; addItem("battery"); msg("電池を手に入れた！"); sfx.pick(); refreshDetail(); });
     } else { X.textContent="小箱は空っぽだ。"; }
     closeBtn();
   }
@@ -538,20 +540,20 @@ function showDetail(oid){
     T.textContent="🛋️ ソファ";
     if(!S.flashlightTaken){
       X.textContent="ふかふかのソファ。クッションの下をさぐると…懐中電灯が挟まっていた！ただし電池切れで光らない。";
-      btn("🔦 懐中電灯を取る",()=>{ S.flashlightTaken=true; addItem("flashlight"); msg("懐中電灯を手に入れた！電池と組み合わせれば光るはず。（アイテムを1つ選んで、もう1つをタップ）"); sfx.pick(); refreshDetail(); });
+      btn("🔦 懐中電灯を取る",()=>{ S.flashlightTaken=true; addItem("flashlight"); msg("懐中電灯を手に入れた！"); sfx.pick(); refreshDetail(); });
     } else { X.textContent="ソファはもう何もない。座ると気持ちよさそうだけど、今は脱出が先だ。"; }
     closeBtn();
   }
   else if(oid==="dark"){
     T.textContent="🌑 デスク下の暗がり";
     if(S.codeRevealed){
-      X.textContent="懐中電灯の光の中、デスク下の壁に数字が浮かんでいる。\n大きく「 7 3 9 2 」と書かれている。ドア横の金庫の番号はこれだ！";
+      X.textContent="懐中電灯の光の中、デスク下の壁に数字が浮かんでいる。\n大きく「 7 3 9 2 」と書かれている。";
     } else {
-      X.textContent="デスクの下は真っ暗で何も見えない。光る懐中電灯で照らせば何か見えるかもしれない。\n（光る懐中電灯を作って、選んだ状態でここを調べよう）";
+      X.textContent="デスクの下は真っ暗で何も見えない。";
       btn("🔦 光る懐中電灯で照らす",()=>{
-        if(selected!=="flashlight_lit"){ msg("まず電池＋懐中電灯を組み合わせて「光る懐中電灯」を作り、選んでから照らそう。"); sfx.ng(); return; }
+        if(selected!=="flashlight_lit"){ msg("今の明かりでは見えないみたい。"); sfx.ng(); return; }
         S.codeRevealed=true; darkSpot.material=new THREE.MeshStandardMaterial({color:0xffe9a8,emissive:0x665522});
-        msg("光の中に数字「7392」が浮かび上がった！金庫で入力しよう。"); sfx.ok(); refreshDetail();
+        msg("光の中に数字「7392」が浮かび上がった！"); sfx.ok(); refreshDetail();
       });
     }
     closeBtn();
@@ -559,7 +561,7 @@ function showDetail(oid){
   else if(oid==="safe"){
     T.textContent="🔢 金庫（数字錠）";
     if(!S.safeOpen){
-      X.textContent=S.codeRevealed?"4桁の数字を入力しよう。ヒントはデスク下で見つけた「7392」だ。":"4桁の数字錠。番号の手がかりはまだ見つかっていない。部屋の暗い場所もよく調べてみよう。";
+      X.textContent=S.codeRevealed?"4桁の数字を入力しよう。見つけた番号は「7392」だ。":"4桁の数字錠だ。";
       const disp=document.createElement("div"); disp.id="safeDisplay"; disp.textContent="____"; E.appendChild(disp);
       const pad=document.createElement("div"); pad.className="pad";
       let input="";
@@ -579,13 +581,13 @@ function showDetail(oid){
       E.appendChild(pad);
     } else if(!S.exitKeyTaken){
       X.textContent="金庫の中に重そうな鍵が入っている！";
-      btn("🗝️ 出口の鍵を取る",()=>{ S.exitKeyTaken=true; addItem("exitkey"); msg("出口の鍵を手に入れた！あとはドアだ！鍵を選んでドアを調べよう。"); sfx.pick(); refreshDetail(); });
+      btn("🗝️ 出口の鍵を取る",()=>{ S.exitKeyTaken=true; addItem("exitkey"); msg("出口の鍵を手に入れた！"); sfx.pick(); refreshDetail(); });
     } else { X.textContent="金庫は空っぽだ。"; }
     closeBtn();
   }
   else if(oid==="door"){
     T.textContent="🚪 出口のドア";
-    X.textContent=S.exitKeyTaken?"鍵穴がある。出口の鍵を使えば開くはずだ。\n（インベントリで出口の鍵を選んでからボタンを押してね）":"しっかり鍵がかかっている。鍵穴は古いタイプだ。どこかに鍵があるはず…。";
+    X.textContent=S.exitKeyTaken?"鍵穴がある。":"しっかり鍵がかかっている。鍵穴は古いタイプだ。";
     if(S.exitKeyTaken){
       btn("🗝️ 出口の鍵で開ける",()=>{
         if(selected!=="exitkey"){ msg("出口の鍵をインベントリで選んでからドアを調べよう。"); sfx.ng(); return; }
@@ -603,18 +605,83 @@ function pushColor(name){
   const correct=["blue","green","red","yellow"];
   S.colorSeq.push(name); beep(500+S.colorSeq.length*80,.08);
   if(S.colorSeq.join(",")!==correct.slice(0,S.colorSeq.length).join(",")){
-    msg("順番がちがうみたい。絵画の星は 青→緑→赤→黄 だったね。リセットされたよ。"); sfx.ng(); S.colorSeq=[]; updateDots(); return;
+    msg("順番がちがうみたい。リセットされた。"); sfx.ng(); S.colorSeq=[]; updateDots(); return;
   }
   updateDots();
   if(S.colorSeq.length===4){
-    S.drawerOpen=true; drawer.position.x=3.82; msg("カチッ！色ボタンの鍵が開いた！引き出しの中を見てみよう。"); sfx.open(); refreshDetail();
+    S.drawerOpen=true; drawer.position.x=3.82; msg("カチッ！引き出しの鍵が開いた！"); sfx.open(); refreshDetail();
   } else { msg("ピッ。合っているみたい…その調子！（"+S.colorSeq.length+"/4）"); }
 }
+
+// ---------- Hint system (v7) ----------
+let hintCount=0, hintLevel=0, hintStageIdx=-1;
+const HINT_STEPS=[
+ {done:()=>S.drawerOpen, hints:[
+   "部屋のどこかに、色の並びが見える場所がある。",
+   "壁の絵画をよく見てみよう。星の色の並びが手がかりだ。",
+   "絵画の星は左から 青→緑→赤→黄。その順で引き出しの4色ボタンを押す。"]},
+ {done:()=>S.screwdriverTaken, hints:[
+   "開いた引き出しの中をよく見てみよう。",
+   "引き出しの中に道具が入っている。",
+   "引き出しの中のドライバーを取る。"]},
+ {done:()=>S.ventOpen, hints:[
+   "ドライバーは、ネジで留まった場所に使えそうだ。",
+   "壁の高いところにある通気口は、ネジで留まっている。",
+   "ドライバーを選んだ状態で通気口を調べ、ネジを外す。"]},
+ {done:()=>S.smallKeyTaken, hints:[
+   "通気口の中をのぞいてみよう。",
+   "通気口の奥で何か光っている。",
+   "通気口の中の小さい鍵を取る。"]},
+ {done:()=>S.boxOpen, hints:[
+   "小さい鍵が合う鍵穴を探してみよう。",
+   "デスクの上にある小箱には、小さな鍵穴がある。",
+   "小さい鍵を選んだ状態で、デスクの上の小箱を開ける。"]},
+ {done:()=>S.batteryTaken, hints:[
+   "開いた小箱の中をよく見てみよう。",
+   "小箱の中に小さなものが入っている。",
+   "小箱の中の電池を取る。"]},
+ {done:()=>S.flashlightTaken, hints:[
+   "部屋の腰掛けられる家具も調べてみよう。",
+   "ソファのクッションの下に何か挟まっている。",
+   "ソファを調べて懐中電灯を取る。"]},
+ {done:()=>S.hasLit, hints:[
+   "電池と、電池を使う道具がそろっていないか考えてみよう。",
+   "懐中電灯には電池が入っていない。アイテム同士を組み合わせられる。",
+   "インベントリで電池と懐中電灯を組み合わせると「光る懐中電灯」になる。"]},
+ {done:()=>S.codeRevealed, hints:[
+   "光る懐中電灯は、暗い場所で役に立ちそうだ。",
+   "デスクの下は真っ暗だった。明かりで照らしてみよう。",
+   "光る懐中電灯を選んだ状態でデスク下の暗がりを照らすと、数字が見える。"]},
+ {done:()=>S.safeOpen, hints:[
+   "暗がりで見つけた4桁の数字を使う場所がある。",
+   "ドアの横にある金庫は、4桁の数字錠だ。",
+   "金庫に数字「7392」を入力する。"]},
+ {done:()=>S.exitKeyTaken, hints:[
+   "開いた金庫の中をよく見てみよう。",
+   "金庫の中に重そうな鍵がある。",
+   "金庫の中の出口の鍵を取る。"]},
+ {done:()=>S.cleared, hints:[
+   "鍵はもう手の中にある。あとは使うだけだ。",
+   "出口は部屋のドアだ。",
+   "出口の鍵を選んだ状態でドアを調べる。"]}
+];
+function showHint(){
+  let idx=HINT_STEPS.findIndex(st=>!st.done());
+  if(idx<0) idx=HINT_STEPS.length-1;
+  if(idx!==hintStageIdx){ hintStageIdx=idx; hintLevel=0; }
+  const lv=Math.min(hintLevel,2);
+  hintCount++;
+  msg("💡ヒント（"+(lv+1)+"/3）："+HINT_STEPS[idx].hints[lv]);
+  if(hintLevel<2) hintLevel++;
+  sfx.tap();
+}
+document.getElementById("hintBtn").onclick=showHint;
 function clearGame(){
   if(S.cleared)return; S.cleared=true; sfx.ok(); setTimeout(()=>sfx.ok(),250);
   const sec=Math.floor((Date.now()-S.startTime)/1000);
   const mm=String(Math.floor(sec/60)).padStart(2,"0"), ss=String(sec%60).padStart(2,"0");
   document.getElementById("clearText").textContent="クリアタイムは "+mm+":"+ss+" だったよ。";
+  document.getElementById("clearHint").textContent="ヒント使用："+hintCount+"回";
   hideDetail(); document.getElementById("clearScreen").classList.remove("hidden");
   msg("脱出成功！おめでとう🎉");
 }
@@ -627,7 +694,7 @@ setInterval(()=>{
 document.getElementById("startBtn").onclick=()=>{
   document.getElementById("startScreen").style.display="none";
   S.started=true; S.startTime=Date.now(); sfx.ok();
-  msg("閉じ込められちゃった…。まずは周りを見回して、絵画と本棚、デスクを調べてみよう。");
+  msg("閉じ込められちゃった…。周りをよく見回してみよう。");
 };
 renderInv();
 </script>
