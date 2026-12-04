@@ -13,7 +13,7 @@
 html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#1a120b;font-family:"Hiragino Sans","Noto Sans JP",sans-serif;color:#fff;touch-action:none;overscroll-behavior:none;position:fixed}
 #scene{position:fixed;inset:0}
 canvas{display:block}
-#vignette{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at center,transparent 52%,rgba(10,5,2,.38) 82%,rgba(5,2,1,.62) 100%)}
+#vignette{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at center,transparent 58%,rgba(10,5,2,.14) 85%,rgba(5,2,1,.24) 100%)}
 #hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between}
 #topbar{padding:calc(10px + env(safe-area-inset-top)) 12px 0;display:flex;justify-content:space-between;align-items:flex-start}
 #titleBadge{background:rgba(20,12,6,.72);border:1px solid rgba(255,210,140,.35);padding:6px 10px;border-radius:999px;font-size:12px;letter-spacing:.08em}
@@ -75,7 +75,7 @@ canvas{display:block}
 <h1>閉ざされた書斎</h1>
 <p>目が覚めると、見知らぬ書斎に閉じ込められていた…。<br>部屋を調べて、5つの謎を解いて脱出しよう。</p>
 <p>👆 ドラッグで見回す<br>👆 タップで調べる<br>🎒 アイテムは選んで使う／組み合わせもできる</p>
-<p style="opacity:.8;font-size:12px">想定プレイ時間：5〜8分<br>バージョン：v5（質感素材＋作り込み版）</p>
+<p style="opacity:.8;font-size:12px">想定プレイ時間：5〜8分<br>バージョン：v6（明暗バランス調整版）</p>
 <p style="opacity:.5;font-size:10px;margin-top:10px">Textures: Poly Haven / ambientCG (CC0)</p>
 <button class="btn" id="startBtn">スタート</button>
 </div>
@@ -159,23 +159,23 @@ renderInv();
 // ---------- Three.js Scene ----------
 const container=document.getElementById("scene");
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0x1a120b);
-scene.fog=new THREE.Fog(0x1a120b,12,22);
+/* v6: fog removed — indoor room, was sinking far walls into brown */
 const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.1,100);
 camera.position.set(0,1.6,0);
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth,innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.22;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.08;
 renderer.outputEncoding=THREE.sRGBEncoding; renderer.physicallyCorrectLights=false;
 container.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xffe8c8,0x2a1a0e,0.5));
-scene.add(new THREE.AmbientLight(0xffe6c0,0.22));
-const keyLight=new THREE.PointLight(0xffd9a0,1.05,18,1.6); keyLight.position.set(0,2.55,0); keyLight.castShadow=true;
+scene.add(new THREE.HemisphereLight(0xffe8c8,0x2a1a0e,0.75));
+scene.add(new THREE.AmbientLight(0xffe8c8,0.45));
+const keyLight=new THREE.PointLight(0xffe8c8,0.55,18,1.0); keyLight.position.set(0,2.55,0); keyLight.castShadow=true;
 keyLight.shadow.mapSize.set(2048,2048); keyLight.shadow.bias=-0.004; keyLight.shadow.camera.near=0.3; keyLight.shadow.camera.far=20; scene.add(keyLight);
-const fill=new THREE.PointLight(0xffb36b,0.28,12,1.8); fill.position.set(3,2,-3); scene.add(fill);
-const moonLight=new THREE.PointLight(0x8fb4e8,0.32,14,1.5); moonLight.position.set(-4.2,2.3,-2.5); scene.add(moonLight);
-const deskLight=new THREE.PointLight(0xffc978,0.55,5,1.8); deskLight.position.set(4.45,1.35,-0.7); scene.add(deskLight);
+const fill=new THREE.PointLight(0xfff2dd,0.15,12,1.0); fill.position.set(3,2,-3); scene.add(fill);
+/* v6: the blue moon-glow point light (0x8fb4e8, 0.32) was removed — its blue clashed with the warm lights */
+const deskLight=new THREE.PointLight(0xffeecf,0.3,4,1.0); deskLight.position.set(4.45,1.35,-0.7); scene.add(deskLight);
 
 function mat(c,r){ return new THREE.MeshStandardMaterial({color:c,roughness:r==null?0.85:r,metalness:0.05});}
 // --- Procedural Canvas textures (no external assets) ---
@@ -253,8 +253,8 @@ box(10,0.05,0.2,0xcbb489,0,3.02,-4.93);
 box(0.06,0.5,0.06,0x333333,0,2.95,0);
 const lampShade=new THREE.Mesh(new THREE.ConeGeometry(0.45,0.4,20,1,true),new THREE.MeshStandardMaterial({color:0xffc46b,roughness:.6,side:THREE.DoubleSide,emissive:0x664411}));
 lampShade.position.set(0,2.65,0); scene.add(lampShade);
-const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,transparent:true,opacity:0.5,depthWrite:false,blending:THREE.AdditiveBlending}));
-glow.scale.set(2.1,2.1,1); glow.position.set(0,2.6,0); scene.add(glow);
+const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,transparent:true,opacity:0.22,depthWrite:false,blending:THREE.AdditiveBlending}));
+glow.scale.set(1.5,1.5,1); glow.position.set(0,2.6,0); scene.add(glow);
 const bulb=new THREE.Mesh(new THREE.SphereGeometry(0.075,12,12),new THREE.MeshBasicMaterial({color:0xffe2a8})); bulb.position.set(0,2.58,0); scene.add(bulb);
 
 const interactables=[]; // meshes with userData.oid
@@ -343,7 +343,7 @@ const pin=new THREE.Mesh(new THREE.SphereGeometry(0.022,10,10),brassMat); pin.po
 const dustGeo=new THREE.BufferGeometry(); const dustPos=new Float32Array(120*3);
 for(let i=0;i<120;i++){ dustPos[i*3]=(rnd()-0.5)*7; dustPos[i*3+1]=0.3+rnd()*2.6; dustPos[i*3+2]=(rnd()-0.5)*7; }
 dustGeo.setAttribute("position",new THREE.BufferAttribute(dustPos,3));
-const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({color:0xffe2ae,size:0.032,transparent:true,opacity:0.5,depthWrite:false,blending:THREE.AdditiveBlending}));
+const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({color:0xffe2ae,size:0.032,transparent:true,opacity:0.25,depthWrite:false,blending:THREE.AdditiveBlending}));
 scene.add(dust);
 
 // ---------- v5 detail pass: contact shadows + furniture build-up ----------
@@ -353,13 +353,13 @@ aoG.addColorStop(0,"rgba(8,4,2,0.55)"); aoG.addColorStop(0.65,"rgba(8,4,2,0.28)"
 aoCtx.fillStyle=aoG; aoCtx.fillRect(0,0,128,128);
 const aoTex=new THREE.CanvasTexture(aoCv);
 function aoPlane(w,d,x,z,op){
-const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshBasicMaterial({map:aoTex,transparent:true,opacity:op==null?0.85:op,depthWrite:false}));
+const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshBasicMaterial({map:aoTex,transparent:true,opacity:op==null?0.4:op,depthWrite:false}));
 m.rotation.x=-Math.PI/2; m.position.set(x,0.012,z); m.renderOrder=1; scene.add(m); return m;
 }
 aoPlane(3.4,1.4,-3.2,-4.55); aoPlane(1.7,3.0,4.45,0); aoPlane(1.8,3.0,-4.5,0.5);
-aoPlane(1.3,1.1,1.6,4.6); aoPlane(1.1,1.0,-4.4,-4.2); aoPlane(1.9,0.9,0,4.55,0.6);
+aoPlane(1.3,1.1,1.6,4.6); aoPlane(1.1,1.0,-4.4,-4.2); aoPlane(1.9,0.9,0,4.55,0.35);
 // wall-base shadow strips
-aoPlane(9.6,0.85,0,-4.72,0.55); aoPlane(9.6,0.85,0,4.72,0.55); aoPlane(0.85,9.6,4.72,0,0.55); aoPlane(0.85,9.6,-4.72,0,0.55);
+aoPlane(9.6,0.85,0,-4.72,0.3); aoPlane(9.6,0.85,0,4.72,0.3); aoPlane(0.85,9.6,4.72,0,0.3); aoPlane(0.85,9.6,-4.72,0,0.3);
 // Bookshelf: back panel, cornice, plinth, uprights
 box(2.3,2.08,0.04,woodDarkMat,-3.2,1.12,-4.44);
 box(2.56,0.1,0.62,woodDarkMat,-3.2,2.26,-4.62); box(2.5,0.16,0.58,woodDarkMat,-3.2,0.08,-4.62);
@@ -442,7 +442,7 @@ const dir=new THREE.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math
 camera.lookAt(camera.position.clone().add(dir));
 lampShade.rotation.y+=0.002;
 dust.rotation.y+=0.00045; dust.position.y=Math.sin(Date.now()*0.00022)*0.05;
-glow.material.opacity=0.46+Math.sin(Date.now()*0.0021)*0.05;
+glow.material.opacity=0.22+Math.sin(Date.now()*0.0021)*0.015;
 renderer.render(scene,camera);
 }
 animate();
