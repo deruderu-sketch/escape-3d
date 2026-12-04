@@ -75,9 +75,9 @@ canvas{display:block}
 <div class="card">
 <div style="font-size:44px">🗝️</div>
 <h1>閉ざされた書斎</h1>
-<p>目が覚めると、見知らぬ書斎に閉じ込められていた…。<br>部屋を調べて、5つの謎を解いて脱出しよう。</p>
+<p>目が覚めると、見知らぬ書斎に閉じ込められていた…。<br>部屋を調べて、8つの謎を解いて脱出しよう。</p>
 <p>👆 ドラッグで見回す<br>👆 タップで調べる<br>🎒 アイテムは選んで使う／組み合わせもできる<br>💡 詰まったらヒントボタン</p>
-<p style="opacity:.8;font-size:12px">想定プレイ時間：5〜8分<br>バージョン：v8（サウンド強化版）</p>
+<p style="opacity:.8;font-size:12px">想定プレイ時間：12〜15分<br>バージョン：v9（謎追加・全8問版）</p>
 <p style="opacity:.5;font-size:10px;margin-top:10px">Textures: Poly Haven / ambientCG (CC0) ／ Sounds: Mixkit (Free License)</p>
 <button class="btn" id="startBtn">スタート</button>
 </div>
@@ -89,7 +89,7 @@ canvas{display:block}
 <h2>脱出成功！</h2>
 <p id="clearText"></p>
 <p id="clearHint" style="opacity:.75;font-size:12px"></p>
-<p>5つの謎をすべて解いたね。おつかれさま！</p>
+<p>8つの謎をすべて解いたね。おつかれさま！</p>
 <button class="btn" onclick="location.reload()">もう一度遊ぶ</button>
 </div>
 </div>
@@ -185,6 +185,7 @@ dial:()=>playBuf("click",0.5,1.3),
 drawer:()=>{ playBuf("gear",0.5,1.0); playBuf("drawer",0.6,1.0,0.18); },
 ratchet:()=>{ for(let i=0;i<4;i++) playBuf("gear",0.32,1.1+i*0.08,i*0.11); },
 boxOpen:()=>{ playBuf("key",0.55,1.0); playBuf("box",0.6,1.0,0.28); },
+keyTurn:()=>playBuf("key",0.6,1.0),
 safe:()=>playBuf("safe",0.75,1.0),
 door:()=>{ playBuf("key",0.6,1.0); playBuf("creak",0.7,1.0,0.35); },
 ng:()=>{ if(sfxBuf["knock"]) playBuf("knock",0.5,1.0); else synthThud(); },
@@ -196,7 +197,8 @@ open:()=>playBuf("drawer",0.55,1.0)
 const S={started:false,startTime:0,elapsed:0,
 drawerOpen:false,screwdriverTaken:false,ventOpen:false,smallKeyTaken:false,
 boxOpen:false,batteryTaken:false,flashlightTaken:false,hasLit:false,codeRevealed:false,
-safeOpen:false,exitKeyTaken:false,cleared:false,colorSeq:[]};
+safeOpen:false,exitKeyTaken:false,cleared:false,colorSeq:[],
+bookSeq:[],shelfOpen:false,windKeyTaken:false,clockOpen:false,silverKeyTaken:false,goldTurned:false,silverTurned:false};
 let inventory=[]; // {id,name,icon,desc}
 let selected=null;
 const ITEMS={
@@ -205,7 +207,9 @@ smallkey:{name:"小さい鍵",icon:"🔑",desc:"通気口の中にあった小�
 battery:{name:"電池",icon:"🔋",desc:"単三電池が2本。何かに使えそう。"},
 flashlight:{name:"懐中電灯",icon:"🔦",desc:"電池が入っていない懐中電灯。"},
 flashlight_lit:{name:"光る懐中電灯",icon:"🔦",desc:"電池を入れた懐中電灯。暗い場所を照らせる。"},
-exitkey:{name:"出口の鍵",icon:"🗝️",desc:"金庫にあった重い鍵。これでドアが開くはず。"}
+exitkey:{name:"金の鍵",icon:"🗝️",desc:"金庫にあった金色の鍵。ずっしりと重い。"},
+windkey:{name:"巻き鍵",icon:"⚙️",desc:"軸に差して回す形の鍵。何かを巻くためのものらしい。"},
+exitkey2:{name:"銀の鍵",icon:"🔑",desc:"銀色の鍵。冷たく、重みがある。"}
 };
 function hasItem(id){return inventory.some(i=>i.id===id)}
 function addItem(id){ if(hasItem(id))return; inventory.push(Object.assign({id:id},ITEMS[id])); renderInv();}
@@ -411,6 +415,9 @@ box(0.82,0.88,0.035,woodDarkMat,0,1.72,4.87); box(0.66,0.72,0.045,woodMat,0,1.72
 box(0.82,0.68,0.035,woodDarkMat,0,0.62,4.87); box(0.66,0.52,0.045,woodMat,0,0.62,4.86);
 box(0.07,0.22,0.04,brassMat,-0.42,1.05,4.87);
 const knob=new THREE.Mesh(new THREE.SphereGeometry(0.06,12,12),new THREE.MeshStandardMaterial({color:0xffd166,metalness:.7,roughness:.3})); knob.position.set(-0.42,1.05,4.86); scene.add(knob); reg(knob,"door");
+// v9: second keyhole plate (double lock)
+box(0.07,0.22,0.04,brassMat,0.42,1.05,4.87);
+const keyhole2=new THREE.Mesh(new THREE.CylinderGeometry(0.028,0.028,0.03,12),new THREE.MeshStandardMaterial({color:0x1a120a,roughness:.6})); keyhole2.rotation.x=Math.PI/2; keyhole2.position.set(0.42,1.05,4.85); scene.add(keyhole2); reg(keyhole2,"door");
 // Safe (south, beside door)
 const safe=reg(box(0.7,0.9,0.45,0x2e4053,1.6,0.45,4.7),"safe");
 box(0.5,0.5,0.03,0x1a252f,1.6,0.55,4.46);
@@ -483,6 +490,10 @@ hg.position.set(1.93,y,4.62); scene.add(hg); });
 for(let i=0;i<3;i++){ const sp=box(0.2,0.025,0.02,brassMat,1.6,0.28,4.44); sp.rotation.z=i*Math.PI/3; }
 // Marble: plinth under safe + threshold at door
 box(0.95,0.07,0.7,marbleMat,1.6,0.035,4.68); box(1.5,0.03,0.42,marbleMat,0,0.016,4.62);
+// v9: bookshelf secret panel + niche (slides aside when the book-order puzzle is solved)
+const shelfNiche=box(0.52,0.56,0.03,0x120b06,-3.55,1.24,-4.17);
+const nicheKey=box(0.09,0.2,0.05,brassMat,-3.55,1.2,-4.14); nicheKey.visible=false;
+const shelfSecret=reg(box(0.52,0.56,0.05,woodDarkMat,-3.55,1.24,-4.11),"bookshelf");
 
 // ---------- Camera control ----------
 let yaw=0,pitch=0,targetYaw=0,targetPitch=0,targetFov=70,zoomed=null;
@@ -554,11 +565,39 @@ function showDetail(oid){
   }
   else if(oid==="bookshelf"){
     T.textContent="📚 本棚";
-    X.textContent="小説や辞典がぎっしり。背表紙を調べたが、鍵らしきものは見当たらない。";
+    if(!S.shelfOpen){
+      X.textContent="小説や辞典がぎっしり。中段には、背表紙にローマ数字が刻まれた本が4冊並んでいる。触れるとわずかに動く。";
+      const dots=document.createElement("div"); dots.className="dots"; dots.id="bookDots"; dots.textContent="○○○○"; E.appendChild(dots);
+      const row=document.createElement("div"); row.className="colorRow";
+      [["III",3,"#5d4037"],["I",1,"#33526b"],["IV",4,"#3f5a3a"],["II",2,"#6b3a4a"]].forEach(([label,num,col])=>{
+        const b=document.createElement("button"); b.textContent=label;
+        b.style.cssText="width:52px;height:66px;background:"+col+";color:#f5e9c8;border:2px solid rgba(245,233,200,.45);border-radius:4px 8px 8px 4px;font-family:Georgia,serif;font-weight:700;font-size:17px;cursor:pointer;box-shadow:inset 4px 0 0 rgba(0,0,0,.35)";
+        b.setAttribute("aria-label","本 "+label);
+        b.onclick=()=>pushBook(num); row.appendChild(b);
+      });
+      E.appendChild(row);
+      btn("リセット",()=>{S.bookSeq=[];updateBookDots();},"sub");
+    } else if(!S.windKeyTaken){
+      X.textContent="本棚の一部がずれ、奥に小さな窟みができている。中に何か入っている。";
+      btn("⚙️ 巻き鍵を取る",()=>{ S.windKeyTaken=true; nicheKey.visible=false; addItem("windkey"); msg("巻き鍵を手に入れた！"); sfx.keys(); refreshDetail(); });
+    } else {
+      X.textContent="小説や辞典がぎっしり。窟みはもう空っぽだ。";
+    }
     closeBtn();
   }
   else if(oid==="clock"){
-    T.textContent="🕐 壁時計"; X.textContent="時計はゆっくり動いている。特に変わったところはない。部屋は静かだ。"; closeBtn();
+    T.textContent="🕐 壁時計";
+    if(!S.clockOpen){
+      X.textContent="時計はゆっくり動いている。側面に、鍵を差して回す軸が見える。";
+      btn("⚙️ 巻き鍵で開ける",()=>{
+        if(selected!=="windkey"){ msg("巻き鍵をインベントリで選んでから時計を調べよう。"); sfx.ng(); return; }
+        S.clockOpen=true; msg("カチリ…裏蓋が開いた！"); sfx.ratchet(); refreshDetail();
+      });
+    } else if(!S.silverKeyTaken){
+      X.textContent="時計の裏蓋が開いている。中に銀色の鍵が収まっている。";
+      btn("🔑 銀の鍵を取る",()=>{ S.silverKeyTaken=true; addItem("exitkey2"); msg("銀の鍵を手に入れた！"); sfx.keys(); refreshDetail(); });
+    } else { X.textContent="時計はゆっくり動いている。裏蓋は開いたままだ。"; }
+    closeBtn();
   }
   else if(oid==="plant"){
     T.textContent="🪴 観葉植物"; X.textContent="土をほじってみたが何も埋まっていない。葉っぱが元気に伸びているだけだ。"; closeBtn();
@@ -663,18 +702,31 @@ function showDetail(oid){
       });
       E.appendChild(pad);
     } else if(!S.exitKeyTaken){
-      X.textContent="金庫の中に重そうな鍵が入っている！";
-      btn("🗝️ 出口の鍵を取る",()=>{ S.exitKeyTaken=true; addItem("exitkey"); msg("出口の鍵を手に入れた！"); sfx.keys(); refreshDetail(); });
+      X.textContent="金庫の中に金色の鍵が入っている！";
+      btn("🗝️ 金の鍵を取る",()=>{ S.exitKeyTaken=true; addItem("exitkey"); msg("金の鍵を手に入れた！"); sfx.keys(); refreshDetail(); });
     } else { X.textContent="金庫は空っぽだ。"; }
     closeBtn();
   }
   else if(oid==="door"){
     T.textContent="🚪 出口のドア";
-    X.textContent=S.exitKeyTaken?"鍵穴がある。":"しっかり鍵がかかっている。鍵穴は古いタイプだ。";
-    if(S.exitKeyTaken){
-      btn("🗝️ 出口の鍵で開ける",()=>{
-        if(selected!=="exitkey"){ msg("出口の鍵をインベントリで選んでからドアを調べよう。"); sfx.ng(); return; }
-        clearGame();
+    let dt="重い木のドア。鍵穴が2つ並んでいる。";
+    if(S.goldTurned) dt+="\n金色の鍵穴は、回った状態になっている。";
+    if(S.silverTurned) dt+="\n銀色の鍵穴は、回った状態になっている。";
+    X.textContent=dt;
+    if(hasItem("exitkey")&&!S.goldTurned){
+      btn("🗝️ 金の鍵を回す",()=>{
+        if(selected!=="exitkey"){ msg("金の鍵をインベントリで選んでからドアを調べよう。"); sfx.ng(); return; }
+        S.goldTurned=true; sfx.keyTurn();
+        if(S.silverTurned){ clearGame(); return; }
+        msg("鍵が1本回った。鍵穴がもう1つある。まだ開かない。"); refreshDetail();
+      });
+    }
+    if(hasItem("exitkey2")&&!S.silverTurned){
+      btn("🔑 銀の鍵を回す",()=>{
+        if(selected!=="exitkey2"){ msg("銀の鍵をインベントリで選んでからドアを調べよう。"); sfx.ng(); return; }
+        S.silverTurned=true; sfx.keyTurn();
+        if(S.goldTurned){ clearGame(); return; }
+        msg("鍵が1本回った。鍵穴がもう1つある。まだ開かない。"); refreshDetail();
       });
     }
     closeBtn();
@@ -694,6 +746,23 @@ function pushColor(name){
   if(S.colorSeq.length===4){
     S.drawerOpen=true; drawer.position.x=3.82; msg("カチッ！引き出しの鍵が開いた！"); sfx.drawer(); refreshDetail();
   } else { msg("ピッ。合っているみたい…その調子！（"+S.colorSeq.length+"/4）"); }
+}
+
+function updateBookDots(){
+  const d=document.getElementById("bookDots"); if(!d)return;
+  d.textContent="●".repeat(S.bookSeq.length)+"○".repeat(4-S.bookSeq.length);
+}
+function pushBook(num){
+  const correct=[1,2,3,4];
+  S.bookSeq.push(num); sfx.tap();
+  if(S.bookSeq.join(",")!==correct.slice(0,S.bookSeq.length).join(",")){
+    msg("本は元の並びに戻ってしまった。"); sfx.ng(); S.bookSeq=[]; updateBookDots(); return;
+  }
+  updateBookDots();
+  if(S.bookSeq.length===4){
+    S.shelfOpen=true; shelfSecret.position.x-=0.55; nicheKey.visible=true;
+    msg("ゴトッ…本棚の一部が横にずれた！"); sfx.open(); refreshDetail();
+  } else { msg("カタッ。本が少し沈んだ。（"+S.bookSeq.length+"/4）"); }
 }
 
 // ---------- Hint system (v7) ----------
@@ -741,12 +810,28 @@ const HINT_STEPS=[
    "金庫に数字「7392」を入力する。"]},
  {done:()=>S.exitKeyTaken, hints:[
    "開いた金庫の中をよく見てみよう。",
-   "金庫の中に重そうな鍵がある。",
-   "金庫の中の出口の鍵を取る。"]},
+   "金庫の中に金色の鍵がある。",
+   "金庫の中の金の鍵を取る。"]},
+ {done:()=>S.shelfOpen, hints:[
+   "本棚には、数字の刻まれた本があった。",
+   "背表紙のローマ数字の本が4冊ある。数字には順番がある。",
+   "本棚の本を I→II→III→IV の順にタップする。"]},
+ {done:()=>S.windKeyTaken, hints:[
+   "開いた本棚の奥をよく見てみよう。",
+   "本棚の窟みに何か入っている。",
+   "本棚の窟みから巻き鍵を取る。"]},
+ {done:()=>S.clockOpen, hints:[
+   "巻き鍵は、巻くための鍵だ。部屋で巻いて使うものを思い出してみよう。",
+   "壁時計の側面に、鍵を差す軸がある。",
+   "巻き鍵を選んだ状態で壁時計を調べ、裏蓋を開ける。"]},
+ {done:()=>S.silverKeyTaken, hints:[
+   "開いた時計の中をよく見てみよう。",
+   "時計の裏蓋の奥に何か収まっている。",
+   "時計の中の銀の鍵を取る。"]},
  {done:()=>S.cleared, hints:[
-   "鍵はもう手の中にある。あとは使うだけだ。",
-   "出口は部屋のドアだ。",
-   "出口の鍵を選んだ状態でドアを調べる。"]}
+   "ドアの鍵穴は、1つではなかった。",
+   "金の鍵と銀の鍵、2本ともドアで回す必要がある。",
+   "金の鍵と銀の鍵をそれぞれ選んでドアで回す。2本回れば開く。"]}
 ];
 function showHint(){
   let idx=HINT_STEPS.findIndex(st=>!st.done());
