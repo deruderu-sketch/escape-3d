@@ -56,6 +56,8 @@ canvas{display:block}
 .btn:disabled{opacity:.45;cursor:default}
 .btn.sub2{background:#5a3d22;color:#ffe9bd}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 2.4s ease;z-index:40}
+#fadeW{position:fixed;inset:0;background:#fff8ea;opacity:0;pointer-events:none;transition:opacity 3s ease;z-index:41}
+#endScreen3{z-index:45}
 #endScreen2{z-index:45}
 .memoItem{text-align:left;font-size:14px;line-height:1.6;margin:7px 0;padding:8px 10px;background:rgba(255,209,102,.07);border:1px solid rgba(255,210,140,.2);border-radius:10px}
 .memoItem.done{opacity:.55}
@@ -83,19 +85,21 @@ canvas{display:block}
 <div class="card">
 <div style="font-size:44px">🗝️</div>
 <h1>閉ざされた書斎</h1>
-<p>同じ書斎を舞台にした、2つの物語。<br>遊びたい章を選んでね。</p>
+<p>同じ書斎を舞台にした、3つの物語。<br>遊びたい章を選んでね。</p>
 <p>👆 ドラッグで見回す<br>👆 タップで調べる<br>🎒 アイテムは選んで使う／組み合わせもできる</p>
-<p style="opacity:.8;font-size:12px">バージョン：v11（第2章追加版）</p>
+<p style="opacity:.8;font-size:12px">バージョン：v12（第3章追加・完結版）</p>
 <p style="opacity:.5;font-size:10px;margin-top:10px">Textures: Poly Haven / ambientCG (CC0) ／ Sounds: Mixkit (Free License)</p>
 <button class="btn" id="startBtn1">第1章『閉ざされた書斎』</button>
 <p style="font-size:12px;opacity:.8;margin:6px 0 0">脱出編 ― 8つの謎を解いて部屋から出よう（12〜15分）</p>
 <button class="btn" id="startBtn2">第2章『仕掛けた人の夜』</button>
 <p style="font-size:12px;opacity:.8;margin:6px 0 0">仕掛け編 ― 祖父の視点で、あの部屋に謎を仕掛ける物語</p>
-<button class="btn sub2" disabled>第3章『？？？』近日公開</button>
+<button class="btn" id="startBtn3">第3章『時計が動き出す日』</button>
+<p style="font-size:12px;opacity:.8;margin:6px 0 0">復元編 ― 数年後、最後にもう一度この部屋へ</p>
 </div>
 </div>
 
 <div id="fade"></div>
+<div id="fadeW"></div>
 
 <div class="overlay hidden" id="storyScreen">
 <div class="card">
@@ -109,7 +113,7 @@ canvas{display:block}
 <div class="overlay hidden" id="memoScreen">
 <div class="card">
 <div style="font-size:40px">📝</div>
-<h2>今夜の仕掛けメモ</h2>
+<h2 id="memoTitle">今夜の仕掛けメモ</h2>
 <div id="memoList"></div>
 <button class="btn" id="memoClose">とじる</button>
 </div>
@@ -122,6 +126,17 @@ canvas{display:block}
 <p id="endText2" style="white-space:pre-line;text-align:left"></p>
 <p id="endTime2"></p>
 <p style="opacity:.8;font-size:13px">――第1章『閉ざされた書斎』へつづく</p>
+<button class="btn" onclick="location.reload()">タイトルへもどる</button>
+</div>
+</div>
+
+<div class="overlay hidden" id="endScreen3">
+<div class="card">
+<div style="font-size:44px">🌅</div>
+<h2>第3章『時計が動き出す日』おわり</h2>
+<p id="endText3" style="white-space:pre-line;text-align:left"></p>
+<p id="endTime3"></p>
+<p style="opacity:.85;font-size:13px">――全3章 完結――<br>3つの物語を、最後まで遊んでくれてありがとう。</p>
 <button class="btn" onclick="location.reload()">タイトルへもどる</button>
 </div>
 </div>
@@ -234,6 +249,11 @@ const G={booksOrder:[1,2,3,4],bookSel:-1,booksDone:false,
  batteryTaken:false,flashlightTaken2:false,screwTaken:false,smallKeyTaken2:false,
  batteryInBox:false,boxLocked:false,smallInVent:false,vent2Open:false,screwInDrawer:false,drawerSet:false,colorSeq2:[],
  flashlightPlaced:false,letterWritten:false,doneFlags:{},cleared2:false};
+// ---------- Chapter 3 state (protagonist / restoration) ----------
+const H={photoSeen:false,booksOrder3:[3,1,4,2],bookSel3:-1,books3Done:false,
+ paintFixed:false,shelf3Open:false,windTaken3:false,
+ clockWound:false,clockH:12,clockM:0,clockStarted:false,
+ sofaSheetOff:false,capsuleFound:false,capsuleOpen:false,letterRead:false,cleared3:false};
 let inventory=[]; // {id,name,icon,desc}
 let selected=null;
 const ITEMS={
@@ -251,7 +271,8 @@ c2_windkey:{name:"巻き鍵",icon:"⚙️",desc:"時計の巻き鍵。今夜、�
 c2_smallkey:{name:"小さい鍵",icon:"🔑",desc:"小箱の鍵。今夜は「隠す側」の鍵だ。"},
 c2_screwdriver:{name:"ドライバー",icon:"🪛",desc:"使い慣れたドライバー。通気口のネジを外すのに使う。"},
 c2_battery:{name:"電池",icon:"🔋",desc:"単三電池が2本。懐中電灯とは別々に隠す。"},
-c2_flashlight:{name:"懐中電灯",icon:"🔦",desc:"電池を抜いた懐中電灯。ソファの脇に置く。"}
+c2_flashlight:{name:"懐中電灯",icon:"🔦",desc:"電池を抜いた懐中電灯。ソファの脇に置く。"},
+c3_windkey:{name:"巻き鍵",icon:"⚙️",desc:"本棚の隠しスペースに残されていた巻き鍵。何年も、ここで待っていた。"}
 };
 function hasItem(id){return inventory.some(i=>i.id===id)}
 function addItem(id){ if(hasItem(id))return; inventory.push(Object.assign({id:id},ITEMS[id])); renderInv();}
@@ -270,7 +291,7 @@ el.appendChild(d);
 }
 function onInvTap(id){
 sfx.tap();
-if(CHAPTER===2){
+if(CHAPTER===2||CHAPTER===3){
   selected = (selected===id? null:id);
   if(selected){ const it=ITEMS[selected]; if(it) msg(""+it.desc+" ― 使いたい場所をタップしてね。"); }
   renderInv(); return;
@@ -413,11 +434,12 @@ reg(box(0.1,0.1,0.1,0xffffff,-3.2,1.1,-4.4),"bookshelf"); // invisible-ish hit p
 // Painting (north center)
 const paintFrame=reg(box(1.5,1.05,0.08,0x8a6238,0.3,1.85,-4.94),"painting");
 const paintCanvas=new THREE.Mesh(new THREE.PlaneGeometry(1.3,0.85),new THREE.MeshStandardMaterial({map:paintingTex,roughness:0.92})); paintCanvas.position.set(0.3,1.85,-4.89); scene.add(paintCanvas);
-box(1.38,0.05,0.03,brassMat,0.3,2.33,-4.9); box(1.38,0.05,0.03,brassMat,0.3,1.37,-4.9);
+const paintParts=[paintFrame,paintCanvas];
+paintParts.push(box(1.38,0.05,0.03,brassMat,0.3,2.33,-4.9)); paintParts.push(box(1.38,0.05,0.03,brassMat,0.3,1.37,-4.9));
 const starCols=[0x3498db,0x2ecc71,0xe74c3c,0xf1c40f];
 starCols.forEach((c,i)=>{
 const st=new THREE.Mesh(new THREE.CircleGeometry(0.11,5),new THREE.MeshBasicMaterial({color:c}));
-st.position.set(-0.15+i*0.3,1.85,-4.88); scene.add(st);
+st.position.set(-0.15+i*0.3,1.85,-4.88); scene.add(st); paintParts.push(st);
 });
 // Vent (north right, high)
 const vent=reg(box(0.9,0.6,0.08,0xbdc3c7,3.4,2.55,-4.94),"vent");
@@ -515,8 +537,18 @@ roll.rotation.z=Math.PI/2; roll.position.set(-4.5,0.74,z); roll.castShadow=true;
 const leg=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.028,0.13,10),woodDarkMat);
 leg.position.set(x,0.055,z); scene.add(leg); });
 // Painting: full inner brass trim (left/right)
-box(0.05,0.95,0.03,brassMat,-0.32,1.85,-4.9); box(0.05,0.95,0.03,brassMat,0.92,1.85,-4.9);
-box(1.62,1.17,0.04,woodDarkMat,0.3,1.85,-4.965);
+paintParts.push(box(0.05,0.95,0.03,brassMat,-0.32,1.85,-4.9)); paintParts.push(box(0.05,0.95,0.03,brassMat,0.92,1.85,-4.9));
+paintParts.push(box(1.62,1.17,0.04,woodDarkMat,0.3,1.85,-4.965));
+// v12: painting tilt support for Chapter 3 (straight by default; Ch.1-2 unchanged)
+paintParts.forEach(m=>{ m.userData.basePos=m.position.clone(); m.userData.baseRotZ=m.rotation.z; });
+function tiltPainting(on){
+  const th=on?0.10:0, cx=0.3, cy=1.85, c=Math.cos(th), s=Math.sin(th);
+  paintParts.forEach(m=>{
+    const bp=m.userData.basePos;
+    if(on){ const dx=bp.x-cx, dy=bp.y-cy; m.position.x=cx+dx*c-dy*s; m.position.y=cy+dx*s+dy*c; m.rotation.z=m.userData.baseRotZ+th; }
+    else { m.position.x=bp.x; m.position.y=bp.y; m.position.z=bp.z; m.rotation.z=m.userData.baseRotZ; }
+  });
+}
 // Clock: glass disc
 const glass=new THREE.Mesh(new THREE.CircleGeometry(0.3,24),new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.08,metalness:0.1,transparent:true,opacity:0.16}));
 glass.rotation.y=-Math.PI/2; glass.position.set(4.9,2.3,-1.8); scene.add(glass);
@@ -562,6 +594,24 @@ const sunsetWindow=new THREE.Group();
  sunsetWindow.visible=false; scene.add(sunsetWindow);
 }
 const sunsetLight=new THREE.PointLight(0xff9550,0,9,1.0); sunsetLight.position.set(-4.2,2.0,-1.9); scene.add(sunsetLight);
+
+// ---------- v12: Chapter 3 props (aged room in daylight; hidden in Ch.1-2) ----------
+const sheetGroup=new THREE.Group();
+const sheetMat=new THREE.MeshStandardMaterial({color:0xe9e6df,roughness:0.95,metalness:0,transparent:true,opacity:0.94});
+function sheetBox(w,h,d,x,y,z){ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),sheetMat); m.position.set(x,y,z); m.receiveShadow=true; sheetGroup.add(m); return m; }
+const sofaSheetA=sheetBox(1.06,0.82,2.16,-4.5,0.6,0.5);
+const sofaSheetB=sheetBox(0.42,1.18,2.16,-4.8,0.78,0.5);
+sheetBox(0.62,1.18,0.62,-4.4,0.59,-4.2);
+sheetBox(0.95,0.85,0.75,-1.9,0.43,4.45);
+sheetBox(0.7,0.55,0.55,-1.85,1.12,4.5);
+sheetGroup.visible=false; scene.add(sheetGroup);
+const photoMesh=box(0.34,0.012,0.24,0xf5efdd,4.5,0.88,0.28); photoMesh.rotation.y=-0.25; photoMesh.visible=false;
+const looseBoard=box(0.55,0.025,0.4,woodDarkMat,1.5,0.015,0.9); looseBoard.visible=false;
+function setClockHands3(h,m){
+  const ma=(m/60)*Math.PI*2, ha=(((h%12)+m/60)/12)*Math.PI*2;
+  hourHand.rotation.set(ha,0,0); hourHand.position.set(4.9,2.3+Math.cos(ha)*0.055,-1.8+Math.sin(ha)*0.055);
+  minHand.rotation.set(ma,0,0); minHand.position.set(4.9,2.3+Math.cos(ma)*0.095,-1.8+Math.sin(ma)*0.095);
+}
 
 // ---------- Camera control ----------
 let yaw=0,pitch=0,targetYaw=0,targetPitch=0,targetFov=70,zoomed=null;
@@ -626,6 +676,7 @@ function showDetail(oid){
   function btn(label,fn,sub){ const b=document.createElement("button"); b.className="dBtn"+(sub?" sub":""); b.textContent=label; b.onclick=fn; A.appendChild(b); return b; }
   function closeBtn(){ btn("とじる",()=>unzoom(),true); }
   if(CHAPTER===2){ showDetail2(oid,T,X,A,E,btn,closeBtn); return; }
+  if(CHAPTER===3){ showDetail3(oid,T,X,A,E,btn,closeBtn); return; }
 
   if(oid==="painting"){
     T.textContent="🖼️ 絵画「四つの星」";
@@ -884,7 +935,7 @@ function renderMemo(){
   fin.innerHTML='<span class="st">🔐</span>最後に、ドアに鍵をかけて帰る';
   el.appendChild(fin);
 }
-document.getElementById("memoBtn").onclick=()=>{ renderMemo(); document.getElementById("memoScreen").classList.remove("hidden"); sfx.tap(); };
+document.getElementById("memoBtn").onclick=()=>{ if(CHAPTER===3) renderMemo3(); else renderMemo(); document.getElementById("memoScreen").classList.remove("hidden"); sfx.tap(); };
 document.getElementById("memoClose").onclick=()=>{ document.getElementById("memoScreen").classList.add("hidden"); sfx.tap(); };
 function finale2(){
   if(G.cleared2)return; G.cleared2=true; S.cleared=true; sfx.door();
@@ -1141,6 +1192,215 @@ function showDetail2(oid,T,X,A,E,btn,closeBtn){
   else { closeBtn(); }
 }
 
+// ================= Chapter 3: 『時計が動き出す日』 =================
+const PHOTO3_TEXT="色あせた、古い写真。\n祖父と、宝箱を抱えた小さな私が写っている。\n\n背後の書斎は、今と少しだけ違う。\n・本棚の本は、I・II・III・IV と、きちんと並んでいる\n・絵画は、まっすぐに掛かっている\n・壁時計は、7時39分を指している\n・ソファには、シーツがかかっていない\n\n写真の裏には、祖父の字でこう書かれていた。\n\n「部屋が元の姿に戻る日、時計はまた動き出す」";
+const LETTER3_TEXT="元気でやっているか。\nこの手紙を読んでいるということは、部屋を元の姿に戻してくれたんだな。ありがとう。\n\nこの家は、もうすぐ取り壊されるそうだな。\nでもな、家というのは建物のことじゃない。\nお前がこの部屋で笑って、探して、見つけて――そういう時間のことだ。\nそれは、お前の中にずっと残る。誰にも取り壊せない。\n\nだから、売る売らないは、どちらでもいい。\nお前が決めたことが、正解だ。\n\nただ、一つだけ言わせてくれ。\n時計が止まっても、時間は止まらない。\n止まっていたのは、わしたちの「また今度」のほうだ。\n今度はお前の番だ。大切な人を、「また今度」にするな。\n\n元気でな。\n\n　　　　　　　　　祖父より";
+const ENDING3_TEXT="手紙を胸ポケットに入れて、ドアを開けた。\n朝の光が、まっすぐに差し込んでくる。\n\n後ろでは、書斎の時計が静かに時を刻んでいる。\nもう、止まることはないだろう。\n\n家を売るのは、やめようと思う。\nこの部屋で過ごした時間まで、売ってしまいたくないから。\n\n――数年ぶりに動き出した時計の音に背を押されて、私は家を出た。";
+const TASKS3=[
+ {n:1,label:"机の上の古い写真を見る",done:()=>H.photoSeen},
+ {n:2,label:"本棚の本を、写真の並び（I・II・III・IV）に戻す",done:()=>H.books3Done},
+ {n:3,label:"傾いた絵画を、まっすぐに直す",done:()=>H.paintFixed},
+ {n:4,label:"本棚の隠しスペースから、巻き鍵を取る",done:()=>H.windTaken3},
+ {n:5,label:"時計を巻いて、写真の時刻に合わせる",done:()=>H.clockStarted},
+ {n:6,label:"床板のゆるみを見つける",done:()=>H.capsuleFound},
+ {n:7,label:"床下のタイムカプセルを開けて、手紙を読む",done:()=>H.letterRead}
+];
+function nextTaskLabel3(){ const t=TASKS3.find(t=>!t.done()); return t?("次にやること："+t.label):"やることは全部終わった。ドアから外へ出よう。"; }
+function renderMemo3(){
+  const el=document.getElementById("memoList"); el.innerHTML="";
+  TASKS3.forEach(t=>{
+    const d=document.createElement("div"); d.className="memoItem"+(t.done()?" done":"");
+    d.innerHTML='<span class="st">'+(t.done()?"✅":"⬜")+'</span>'+t.label;
+    el.appendChild(d);
+  });
+  const fin=document.createElement("div"); fin.className="memoItem"+(H.letterRead?"":" done");
+  fin.innerHTML='<span class="st">🚪</span>最後に、ドアから外へ出る';
+  el.appendChild(fin);
+}
+function pushBookSwap3(idx){
+  sfx.tap();
+  if(H.bookSel3<0){ H.bookSel3=idx; refreshDetail(); return; }
+  if(H.bookSel3===idx){ H.bookSel3=-1; refreshDetail(); return; }
+  const tmp=H.booksOrder3[H.bookSel3]; H.booksOrder3[H.bookSel3]=H.booksOrder3[idx]; H.booksOrder3[idx]=tmp; H.bookSel3=-1;
+  if(H.booksOrder3.join(",")==="1,2,3,4"){
+    H.books3Done=true; sfx.ok();
+    showStory("📖 本を並べ終えて","一冊一冊を、写真の通りに戻した。\n背表紙の数字が、I・II・III・IV と揃う。\n\nそれだけで、部屋が少しだけ「あの頃」に戻った気がした。",()=>{ msg(nextTaskLabel3()); refreshDetail(); });
+    return;
+  }
+  const RN={1:"I",2:"II",3:"III",4:"IV"};
+  msg("本を入れ替えた。今の並び："+H.booksOrder3.map(n=>RN[n]).join("・"));
+  refreshDetail();
+}
+function tickTockBrief(){
+  for(let i=0;i<6;i++){ (function(k){ setTimeout(()=>playBuf("click",0.22,k%2?0.85:0.7),k*1000); })(i); }
+}
+function discoverCapsule(){
+  H.capsuleFound=true; looseBoard.visible=true; sfx.open();
+  msg("床板が少し浮いている。下に何か入っていそうだ。ラグのそばを調べてみよう。");
+  refreshDetail();
+}
+function openCapsule(){
+  H.capsuleOpen=true; sfx.boxOpen();
+  showStory("🎁 タイムカプセル","床板の下には、錆びた缶が眠っていた。\n蓋を開けると、中から出てきたのは――\n\n・幼い私が描いた、クレヨンの星の絵（青・緑・赤・黄の星が、横一列に並んでいる）\n・古い家族写真\n・そして、封のされた手紙\n\n手紙の宛名は、私の名前だった。",()=>{
+    showStory("✉️ 祖父の最後の手紙",LETTER3_TEXT,()=>{ H.letterRead=true; msg("手紙を読み終えた。――ドアへ行こう。"); refreshDetail(); });
+  });
+}
+function finale3(){
+  if(H.cleared3)return; H.cleared3=true; S.cleared=true; sfx.door();
+  hideDetail(); document.getElementById("backBtn").style.display="none";
+  msg("ドアを開けた。朝の光が、まっすぐに差し込んでくる。");
+  document.getElementById("fadeW").style.opacity="1";
+  const sec=Math.floor((Date.now()-S.startTime)/1000);
+  const mm=String(Math.floor(sec/60)).padStart(2,"0"), ss=String(sec%60).padStart(2,"0");
+  setTimeout(()=>{
+    document.getElementById("endText3").textContent=ENDING3_TEXT;
+    document.getElementById("endTime3").textContent="第3章クリアタイム："+mm+":"+ss;
+    document.getElementById("endScreen3").classList.remove("hidden");
+  },3000);
+}
+function showDetail3(oid,T,X,A,E,btn,closeBtn){
+  if(oid==="desk"){
+    T.textContent="🖊️ デスク";
+    if(!H.photoSeen){
+      X.textContent="埃をかぶったデスク。引き出しは、もう開かない。\n天板の上に、1枚の古い写真が残されていた。";
+      btn("📷 写真を見る",()=>{ H.photoSeen=true; sfx.pick(); showStory("📷 古い写真",PHOTO3_TEXT,()=>{ msg(nextTaskLabel3()); refreshDetail(); }); });
+    } else {
+      X.textContent="デスクの上には、もう写真しか残っていない。";
+      btn("📷 写真をもう一度見る",()=>{ sfx.pick(); showStory("📷 古い写真",PHOTO3_TEXT); },"sub");
+    }
+    closeBtn();
+  }
+  else if(oid==="bookshelf"){
+    T.textContent="📚 本棚";
+    const RN={1:"I",2:"II",3:"III",4:"IV"}, BC={1:"#33526b",2:"#6b3a4a",3:"#5d4037",4:"#3f5a3a"};
+    let txt="";
+    if(!H.books3Done){
+      txt="背表紙にローマ数字の刻まれた本が4冊。今の並びは "+H.booksOrder3.map(n=>RN[n]).join("・")+"。";
+      txt+=H.photoSeen?"\n写真の中では、I・II・III・IV と、きちんと並んでいた。本を2冊タップすると入れ替わる。":"\n本を2冊タップすると入れ替わる。";
+      const row=document.createElement("div"); row.className="colorRow";
+      H.booksOrder3.forEach((num,idx)=>{
+        const b=document.createElement("button"); b.textContent=RN[num];
+        b.style.cssText="width:52px;height:66px;background:"+BC[num]+";color:#f5e9c8;border:"+(H.bookSel3===idx?"3px solid #ffd166":"2px solid rgba(245,233,200,.45)")+";border-radius:4px 8px 8px 4px;font-family:Georgia,serif;font-weight:700;font-size:17px;cursor:pointer;box-shadow:inset 4px 0 0 rgba(0,0,0,.35)";
+        b.setAttribute("aria-label","本 "+RN[num]);
+        b.onclick=()=>pushBookSwap3(idx); row.appendChild(b);
+      });
+      E.appendChild(row);
+    } else {
+      txt="本は、写真の通りの並びに戻っている。";
+    }
+    if(H.shelf3Open) txt+="\n本棚の隠しスペースが開いている。"+(H.windTaken3?"中は空だ。":"奥に、巻き鍵が残されている。");
+    X.textContent=txt;
+    if(!H.shelf3Open){
+      btn("🗄️ 隠しスペースを開ける",()=>{ H.shelf3Open=true; shelfSecret.position.x=-4.10; if(!H.windTaken3) nicheKey.visible=true; sfx.open(); refreshDetail(); });
+    } else {
+      if(!H.windTaken3) btn("⚙️ 巻き鍵を取る",()=>{ H.windTaken3=true; nicheKey.visible=false; addItem("c3_windkey"); sfx.keys(); msg("巻き鍵を手に入れた。何年も、ここで待っていたんだ。"); refreshDetail(); });
+      btn("🗄️ 隠しスペースを閉める",()=>{ H.shelf3Open=false; shelfSecret.position.x=-3.55; sfx.open(); refreshDetail(); },"sub");
+    }
+    closeBtn();
+  }
+  else if(oid==="painting"){
+    T.textContent="🖼️ 絵画「四つの星」";
+    if(!H.paintFixed){
+      X.textContent="星の絵は、壁に傾いて掛かっていた。埃で、星の色も少し曇って見える。";
+      btn("🖼️ 絵画をまっすぐに直す",()=>{ H.paintFixed=true; tiltPainting(false); sfx.open();
+        showStory("📝 小さなメモ","絵画を直そうと持ち上げると、裏から小さなメモがはらりと落ちた。\n\n「時計を、あの時刻に」\n\n――あの時刻。写真の中で時計が指していた時刻のことだろうか。",()=>{ msg(nextTaskLabel3()); refreshDetail(); }); });
+    } else {
+      X.textContent="絵画は、まっすぐに掛かっている。裏には、小さなメモが挟まっていた。";
+      btn("📝 メモをもう一度見る",()=>{ showStory("📝 小さなメモ","「時計を、あの時刻に」"); },"sub");
+    }
+    closeBtn();
+  }
+  else if(oid==="clock"){
+    T.textContent="🕐 壁時計";
+    if(!H.clockStarted && !H.clockWound){
+      X.textContent="時計は止まっている。針は2時47分を指したまま、何年も動いていない。\n側面には、巻き鍵を差す軸がある。";
+      if(hasItem("c3_windkey")){
+        btn("⚙️ 巻き鍵で時計を巻く",()=>{
+          if(selected!=="c3_windkey"){ msg("巻き鍵をインベントリで選んでから時計を調べよう。"); sfx.ng(); return; }
+          H.clockWound=true; H.clockH=12; H.clockM=0; setClockHands3(12,0); sfx.ratchet();
+          msg("巻き鍵を回すと、針がゆっくり12時に戻った。ここから、時刻を合わせ直すようだ。"); refreshDetail();
+        });
+      }
+    } else if(H.clockWound && !H.clockStarted){
+      X.textContent="巻き鍵で巻いた時計。針はまだ止まっているが、正しい時刻に合わせれば動き出しそうだ。\n"+(H.photoSeen?"写真の中で、時計は7時39分を指していた。":"写真の時計が、何時を指していたか思い出そう。");
+      const disp=document.createElement("div"); disp.id="clockDisplay3";
+      disp.style.cssText="background:#10161f;color:#cfe6ff;font-family:monospace;font-size:22px;letter-spacing:3px;text-align:center;border-radius:8px;padding:8px;margin:8px 0";
+      disp.textContent="いまの針："+H.clockH+"時"+String(H.clockM).padStart(2,"0")+"分"; E.appendChild(disp);
+      btn("🕐 +1時間",()=>{ H.clockH=H.clockH%12+1; setClockHands3(H.clockH,H.clockM); sfx.dial(); refreshDetail(); });
+      btn("🕐 +5分",()=>{ H.clockM=(H.clockM+5)%60; setClockHands3(H.clockH,H.clockM); sfx.dial(); refreshDetail(); });
+      btn("🕐 +1分",()=>{ H.clockM=(H.clockM+1)%60; setClockHands3(H.clockH,H.clockM); sfx.dial(); refreshDetail(); });
+      btn("✔ この時刻に合わせる",()=>{
+        if(H.clockH===7&&H.clockM===39){
+          H.clockStarted=true; sfx.ratchet(); tickTockBrief();
+          showStory("🕐 時計が動き出した","カチッ、カチッ、カチッ……。\n止まっていた時計が、また時を刻み始めた。\n\nその小さな振動のせいだろうか。部屋のどこかで、何かがかすかにずれる音がした。\n――床のあたりを、よく見てみよう。",()=>{ msg(nextTaskLabel3()); refreshDetail(); });
+        } else {
+          msg(H.photoSeen?"針はその時刻を指したが、部屋に変化はない…。（写真の時刻は7時39分だった）":"針はその時刻を指したが、部屋に変化はない…。"); sfx.ng();
+        }
+      });
+    } else {
+      X.textContent="時計は、カチッ、カチッと時を刻み続けている。もう止まることはないだろう。";
+    }
+    closeBtn();
+  }
+  else if(oid==="sofa"){
+    T.textContent="🛋️ ソファ";
+    if(!H.sofaSheetOff){
+      X.textContent="ソファには、白いシーツがかけられている。形だけが、うっすらと分かる。";
+      btn("シーツをめくる",()=>{ H.sofaSheetOff=true; sofaSheetA.visible=false; sofaSheetB.visible=false; sfx.pick(); msg("シーツをめくった。懐かしいソファが、静かに座っていた。"); refreshDetail(); });
+    } else if(H.clockStarted && !H.capsuleFound){
+      X.textContent="ソファは色あせているが、座り心地はあの頃のままだ。\nふと、ソファの脚元の床板の継ぎ目が、わずかに浮いている気がした。";
+      btn("🔍 床板をよく見る",()=>{ discoverCapsule(); });
+    } else {
+      X.textContent="色あせたソファ。祖父がよく昼寝をしていた場所だ。";
+    }
+    closeBtn();
+  }
+  else if(oid==="rug"){
+    T.textContent="🧶 ラグ";
+    if(H.capsuleOpen){
+      X.textContent="ラグのそばの床板は外れたままだ。タイムカプセルは、もう手の中にある。";
+    } else if(H.capsuleFound){
+      X.textContent="ラグのそばの床板が、わずかに浮いている。指をかけると、外れそうだ。";
+      btn("🎁 床板を外して中を見る",()=>{ openCapsule(); });
+    } else if(H.clockStarted){
+      X.textContent="ラグをめくってみた。……端のほうの床板の継ぎ目が、ほんの少しだけ浮いている。";
+      btn("🔍 床板をよく見る",()=>{ discoverCapsule(); });
+    } else {
+      X.textContent="色あせたラグ。埃のにおいがする。めくってみたが、今はまだ何も見つからない。";
+    }
+    closeBtn();
+  }
+  else if(oid==="door"){
+    T.textContent="🚪 出口のドア";
+    if(H.letterRead){
+      X.textContent="やることは、全部終わった。\nあとは、このドアを開けて外へ出るだけだ。";
+      btn("🚪 外へ出る",()=>finale3());
+    } else {
+      X.textContent="ドアの向こうは、もう使われていない廊下だ。\nでも、まだこの部屋でやることが残っている気がする。";
+    }
+    closeBtn();
+  }
+  else if(oid==="plant"){
+    T.textContent="🪴 観葉植物"; X.textContent="シーツがかけられている。葉の形が、うっすらと透けている。手入れをする人も、もういない。"; closeBtn();
+  }
+  else if(oid==="drawer"){
+    T.textContent="🗄️ デスクの引き出し"; X.textContent="引き出し。色ボタンの錠は、もう反応しない。中は空だ。"; closeBtn();
+  }
+  else if(oid==="smallbox"){
+    T.textContent="📦 鍵付きの小箱"; X.textContent="小箱は、開いたままだ。中は空っぽ。あの日、電池が入っていた場所だ。"; closeBtn();
+  }
+  else if(oid==="vent"){
+    T.textContent="🌬️ 通気口"; X.textContent="通気口。ネジは錆びついて、もう回りそうにない。"; closeBtn();
+  }
+  else if(oid==="safe"){
+    T.textContent="🔢 金庫（数字錠）"; X.textContent="金庫の扉は、開いたままだ。中は空っぽ。金の鍵は、もうここにはない。"; closeBtn();
+  }
+  else if(oid==="dark"){
+    T.textContent="🌑 デスク下の暗がり"; X.textContent="デスクの下。今は昼の光でよく見える。壁には、薄く「7392」の跡が残っていた。"; closeBtn();
+  }
+  else { closeBtn(); }
+}
+
 // ---------- Hint system (v7) ----------
 let hintCount=0, hintLevel=0, hintStageIdx=-1;
 const HINT_STEPS=[
@@ -1250,6 +1510,29 @@ function startChapter(n){
     msg("閉じ込められちゃった…。周りをよく見回してみよう。");
     return;
   }
+  if(n===3){
+    CHAPTER=3;
+    document.getElementById("titleBadge").textContent="🏠 時計が動き出す日";
+    document.getElementById("hintBtn").classList.add("hidden");
+    document.getElementById("memoBtn").classList.remove("hidden");
+    document.getElementById("memoTitle").textContent="主人公のメモ ― 最後の日";
+    document.getElementById("hintLine").textContent="ドラッグ：見回す ／ タップ：調べる ／ 📝メモ：今日やることを確認";
+    scene.background=new THREE.Color(0x8fa5b5);
+    hemiLight.color.set(0xeaf2ff); hemiLight.intensity=0.95;
+    ambLight.color.set(0xdfe9f5); ambLight.intensity=0.6;
+    keyLight.color.set(0xf4f8ff); keyLight.intensity=0.5;
+    fill.color.set(0xeaf2ff); fill.intensity=0.3;
+    deskLight.color.set(0xfff2dd); deskLight.intensity=0.12;
+    renderer.toneMappingExposure=1.05;
+    sunsetWindow.visible=false; sunsetLight.intensity=0;
+    sheetGroup.visible=true; photoMesh.visible=true;
+    dust.material.opacity=0.38;
+    tiltPainting(true);
+    setClockHands3(2,47);
+    msg("数年ぶりの書斎。部屋は、月日が流れた姿をしていた。");
+    showStory("第3章『時計が動き出す日』","数年後。\n祖父の家は、取り壊されることになった。\n\nその前日、大人になった私は、最後にもう一度だけ、あの書斎に戻ってきた。\n\n家具にはシーツがかけられ、絵画は傾き、時計は止まったまま。\n机の上には、1枚の古い写真が残されていた。\n\n📝メモを見ながら、部屋を歩いてみよう。");
+    return;
+  }
   CHAPTER=2;
   document.getElementById("titleBadge").textContent="🌇 仕掛けた人の夜";
   document.getElementById("hintBtn").classList.add("hidden");
@@ -1268,6 +1551,7 @@ function startChapter(n){
 }
 document.getElementById("startBtn1").onclick=()=>startChapter(1);
 document.getElementById("startBtn2").onclick=()=>startChapter(2);
+document.getElementById("startBtn3").onclick=()=>startChapter(3);
 renderInv();
 </script>
 </body>
