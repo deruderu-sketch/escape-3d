@@ -262,7 +262,7 @@ el.addEventListener("pointerdown",e=>{dragging=true;moved=0;lastX=e.clientX;last
 el.addEventListener("pointermove",e=>{
 if(!dragging)return;
 const dx=e.clientX-lastX,dy=e.clientY-lastY; moved+=Math.abs(dx)+Math.abs(dy); lastX=e.clientX; lastY=e.clientY;
-targetYaw-=dx*0.0042; targetPitch-=dy*0.0032;
+targetYaw+=dx*0.0042; targetPitch+=dy*0.0032;
 targetPitch=Math.max(-0.55,Math.min(0.55,targetPitch));
 if(zoomed && moved>30){ /* keep zoom fov while looking slightly */}
 });
