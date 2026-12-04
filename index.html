@@ -52,6 +52,14 @@ canvas{display:block}
 .pad button{background:#3a2818;color:#fff;border:1px solid #8a6238;border-radius:10px;padding:12px;font-size:18px;cursor:pointer}
 .pad button:active{background:#6b4a2a}
 .hidden{display:none!important}
+#memoBtn{pointer-events:auto;background:rgba(20,12,6,.85);color:#ffd166;border:1px solid #ffd166;border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer;font-family:inherit}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.sub2{background:#5a3d22;color:#ffe9bd}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 2.4s ease;z-index:40}
+#endScreen2{z-index:45}
+.memoItem{text-align:left;font-size:14px;line-height:1.6;margin:7px 0;padding:8px 10px;background:rgba(255,209,102,.07);border:1px solid rgba(255,210,140,.2);border-radius:10px}
+.memoItem.done{opacity:.55}
+.memoItem .st{font-weight:700;margin-right:6px}
 @media (orientation:landscape){#detailInner{max-height:62vh}#msg{font-size:13px}}
 </style>
 </head>
@@ -60,7 +68,7 @@ canvas{display:block}
 <div id="vignette"></div>
 <div id="hud">
 <div>
-<div id="topbar"><div id="titleBadge">🔐 閉ざされた書斎</div><div style="display:flex;gap:8px;align-items:flex-start"><button id="hintBtn">💡ヒント</button><button id="muteBtn">🔊</button><div id="timer">00:00</div></div></div>
+<div id="topbar"><div id="titleBadge">🔐 閉ざされた書斎</div><div style="display:flex;gap:8px;align-items:flex-start"><button id="memoBtn" class="hidden">📝メモ</button><button id="hintBtn">💡ヒント</button><button id="muteBtn">🔊</button><div id="timer">00:00</div></div></div>
 <div id="msg">ドラッグで見回して、気になるところをタップしてみよう。</div>
 </div>
 <div id="bottom">
@@ -75,11 +83,46 @@ canvas{display:block}
 <div class="card">
 <div style="font-size:44px">🗝️</div>
 <h1>閉ざされた書斎</h1>
-<p>目が覚めると、見知らぬ書斎に閉じ込められていた…。<br>部屋を調べて、8つの謎を解いて脱出しよう。</p>
-<p>👆 ドラッグで見回す<br>👆 タップで調べる<br>🎒 アイテムは選んで使う／組み合わせもできる<br>💡 詰まったらヒントボタン</p>
-<p style="opacity:.8;font-size:12px">想定プレイ時間：12〜15分<br>バージョン：v10（環境音削除版）</p>
+<p>同じ書斎を舞台にした、2つの物語。<br>遊びたい章を選んでね。</p>
+<p>👆 ドラッグで見回す<br>👆 タップで調べる<br>🎒 アイテムは選んで使う／組み合わせもできる</p>
+<p style="opacity:.8;font-size:12px">バージョン：v11（第2章追加版）</p>
 <p style="opacity:.5;font-size:10px;margin-top:10px">Textures: Poly Haven / ambientCG (CC0) ／ Sounds: Mixkit (Free License)</p>
-<button class="btn" id="startBtn">スタート</button>
+<button class="btn" id="startBtn1">第1章『閉ざされた書斎』</button>
+<p style="font-size:12px;opacity:.8;margin:6px 0 0">脱出編 ― 8つの謎を解いて部屋から出よう（12〜15分）</p>
+<button class="btn" id="startBtn2">第2章『仕掛けた人の夜』</button>
+<p style="font-size:12px;opacity:.8;margin:6px 0 0">仕掛け編 ― 祖父の視点で、あの部屋に謎を仕掛ける物語</p>
+<button class="btn sub2" disabled>第3章『？？？』近日公開</button>
+</div>
+</div>
+
+<div id="fade"></div>
+
+<div class="overlay hidden" id="storyScreen">
+<div class="card">
+<div style="font-size:40px">📖</div>
+<h2 id="storyTitle"></h2>
+<p id="storyText" style="white-space:pre-line;text-align:left"></p>
+<button class="btn" id="storyClose">とじる</button>
+</div>
+</div>
+
+<div class="overlay hidden" id="memoScreen">
+<div class="card">
+<div style="font-size:40px">📝</div>
+<h2>今夜の仕掛けメモ</h2>
+<div id="memoList"></div>
+<button class="btn" id="memoClose">とじる</button>
+</div>
+</div>
+
+<div class="overlay hidden" id="endScreen2">
+<div class="card">
+<div style="font-size:44px">🌇</div>
+<h2>第2章『仕掛けた人の夜』おわり</h2>
+<p id="endText2" style="white-space:pre-line;text-align:left"></p>
+<p id="endTime2"></p>
+<p style="opacity:.8;font-size:13px">――第1章『閉ざされた書斎』へつづく</p>
+<button class="btn" onclick="location.reload()">タイトルへもどる</button>
 </div>
 </div>
 
@@ -183,6 +226,14 @@ drawerOpen:false,screwdriverTaken:false,ventOpen:false,smallKeyTaken:false,
 boxOpen:false,batteryTaken:false,flashlightTaken:false,hasLit:false,codeRevealed:false,
 safeOpen:false,exitKeyTaken:false,cleared:false,colorSeq:[],
 bookSeq:[],shelfOpen:false,windKeyTaken:false,clockOpen:false,silverKeyTaken:false,goldTurned:false,silverTurned:false};
+let CHAPTER=1;
+// ---------- Chapter 2 state (grandfather / setup side) ----------
+const G={booksOrder:[1,2,3,4],bookSel:-1,booksDone:false,
+ silverTaken:false,silverInClock:false,windTaken:false,windInShelf:false,shelf2Open:false,task3Done:false,
+ photoSeen:false,crayonSeen:false,goldInSafe:false,safeSet:false,
+ batteryTaken:false,flashlightTaken2:false,screwTaken:false,smallKeyTaken2:false,
+ batteryInBox:false,boxLocked:false,smallInVent:false,vent2Open:false,screwInDrawer:false,drawerSet:false,colorSeq2:[],
+ flashlightPlaced:false,letterWritten:false,doneFlags:{},cleared2:false};
 let inventory=[]; // {id,name,icon,desc}
 let selected=null;
 const ITEMS={
@@ -193,7 +244,14 @@ flashlight:{name:"懐中電灯",icon:"🔦",desc:"電池が入っていない懐
 flashlight_lit:{name:"光る懐中電灯",icon:"🔦",desc:"電池を入れた懐中電灯。暗い場所を照らせる。"},
 exitkey:{name:"金の鍵",icon:"🗝️",desc:"金庫にあった金色の鍵。ずっしりと重い。"},
 windkey:{name:"巻き鍵",icon:"⚙️",desc:"軸に差して回す形の鍵。何かを巻くためのものらしい。"},
-exitkey2:{name:"銀の鍵",icon:"🔑",desc:"銀色の鍵。冷たく、重みがある。"}
+exitkey2:{name:"銀の鍵",icon:"🔑",desc:"銀色の鍵。冷たく、重みがある。"},
+c2_goldkey:{name:"金の鍵",icon:"🗝️",desc:"ポケットに入っていた金色の鍵。金庫に収めるためのもの。"},
+c2_silverkey:{name:"銀の鍵",icon:"🔑",desc:"机の上に置かれていた銀色の鍵。今夜、時計に隠すもの。"},
+c2_windkey:{name:"巻き鍵",icon:"⚙️",desc:"時計の巻き鍵。今夜、本棚の隠しスペースに収めるもの。"},
+c2_smallkey:{name:"小さい鍵",icon:"🔑",desc:"小箱の鍵。今夜は「隠す側」の鍵だ。"},
+c2_screwdriver:{name:"ドライバー",icon:"🪛",desc:"使い慣れたドライバー。通気口のネジを外すのに使う。"},
+c2_battery:{name:"電池",icon:"🔋",desc:"単三電池が2本。懐中電灯とは別々に隠す。"},
+c2_flashlight:{name:"懐中電灯",icon:"🔦",desc:"電池を抜いた懐中電灯。ソファの脇に置く。"}
 };
 function hasItem(id){return inventory.some(i=>i.id===id)}
 function addItem(id){ if(hasItem(id))return; inventory.push(Object.assign({id:id},ITEMS[id])); renderInv();}
@@ -212,6 +270,11 @@ el.appendChild(d);
 }
 function onInvTap(id){
 sfx.tap();
+if(CHAPTER===2){
+  selected = (selected===id? null:id);
+  if(selected){ const it=ITEMS[selected]; if(it) msg(""+it.desc+" ― 使いたい場所をタップしてね。"); }
+  renderInv(); return;
+}
 if(selected && selected!==id){
 // try combine
 const pair=[selected,id].sort().join("+");
@@ -242,8 +305,8 @@ renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1
 renderer.outputEncoding=THREE.sRGBEncoding; renderer.physicallyCorrectLights=false;
 container.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xffe8c8,0x2a1a0e,0.75));
-scene.add(new THREE.AmbientLight(0xffe8c8,0.45));
+const hemiLight=new THREE.HemisphereLight(0xffe8c8,0x2a1a0e,0.75); scene.add(hemiLight);
+const ambLight=new THREE.AmbientLight(0xffe8c8,0.45); scene.add(ambLight);
 const keyLight=new THREE.PointLight(0xffe8c8,0.55,18,1.0); keyLight.position.set(0,2.55,0); keyLight.castShadow=true;
 keyLight.shadow.mapSize.set(2048,2048); keyLight.shadow.bias=-0.004; keyLight.shadow.camera.near=0.3; keyLight.shadow.camera.far=20; scene.add(keyLight);
 const fill=new THREE.PointLight(0xfff2dd,0.15,12,1.0); fill.position.set(3,2,-3); scene.add(fill);
@@ -479,6 +542,27 @@ const shelfNiche=box(0.52,0.56,0.03,0x120b06,-3.55,1.24,-4.17);
 const nicheKey=box(0.09,0.2,0.05,brassMat,-3.55,1.2,-4.14); nicheKey.visible=false;
 const shelfSecret=reg(box(0.52,0.56,0.05,woodDarkMat,-3.55,1.24,-4.11),"bookshelf");
 
+// v11: sunset window on the west wall — Chapter 2 only (stays invisible in Chapter 1)
+const sunsetTex=makeTex(256,256,(ctx,w,h)=>{ const g=ctx.createLinearGradient(0,0,0,h);
+ g.addColorStop(0,"#3b2b5e"); g.addColorStop(0.45,"#b34a5e"); g.addColorStop(0.75,"#e2703a"); g.addColorStop(1,"#f7b733");
+ ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+ const sg=ctx.createRadialGradient(128,178,4,128,178,60); sg.addColorStop(0,"rgba(255,236,170,0.95)"); sg.addColorStop(0.4,"rgba(255,190,90,0.55)"); sg.addColorStop(1,"rgba(255,170,60,0)");
+ ctx.fillStyle=sg; ctx.beginPath(); ctx.arc(128,178,60,0,7); ctx.fill();
+ ctx.fillStyle="#ffd98a"; ctx.beginPath(); ctx.arc(128,178,21,0,7); ctx.fill();
+ ctx.fillStyle="rgba(43,26,52,0.85)"; ctx.beginPath(); ctx.moveTo(0,232); for(let x=0;x<=w;x+=32) ctx.lineTo(x,224+Math.sin(x*0.05)*5); ctx.lineTo(w,h); ctx.lineTo(0,h); ctx.fill(); },1,1);
+const sunsetWindow=new THREE.Group();
+{
+ const pane=new THREE.Mesh(new THREE.PlaneGeometry(1.15,1.3),new THREE.MeshStandardMaterial({map:sunsetTex,roughness:0.4,metalness:0.05,emissive:0x903c14,emissiveMap:sunsetTex,emissiveIntensity:0.55}));
+ pane.rotation.y=Math.PI/2; pane.position.set(-4.96,2.05,-1.9); sunsetWindow.add(pane);
+ const fr1=box(0.06,1.42,0.08,0x5d3a1a,-4.94,2.05,-2.52), fr2=box(0.06,1.42,0.08,0x5d3a1a,-4.94,2.05,-1.28);
+ const fr3=box(0.06,0.08,1.32,0x5d3a1a,-4.94,2.74,-1.9), fr4=box(0.06,0.08,1.32,0x5d3a1a,-4.94,1.36,-1.9);
+ const fr5=box(0.05,1.3,0.045,0x5d3a1a,-4.95,2.05,-1.9), fr6=box(0.05,0.05,1.15,0x5d3a1a,-4.95,2.05,-1.9);
+ sunsetWindow.add(fr1,fr2,fr3,fr4,fr5,fr6);
+ sunsetWindow.traverse(o=>{o.castShadow=false;});
+ sunsetWindow.visible=false; scene.add(sunsetWindow);
+}
+const sunsetLight=new THREE.PointLight(0xff9550,0,9,1.0); sunsetLight.position.set(-4.2,2.0,-1.9); scene.add(sunsetLight);
+
 // ---------- Camera control ----------
 let yaw=0,pitch=0,targetYaw=0,targetPitch=0,targetFov=70,zoomed=null;
 const objPos={painting:[0.3,1.85,-4.9],bookshelf:[-3.2,1.2,-4.6],vent:[3.4,2.55,-4.9],desk:[4.5,0.8,0],drawer:[4.0,0.55,0],smallbox:[4.5,0.96,-0.15],dark:[4.55,0.3,0.75],sofa:[-4.5,0.5,0.5],plant:[-4.4,0.6,-4.2],rug:[-0.6,0.05,0.8],door:[0,1.15,4.9],safe:[1.6,0.55,4.6],clock:[4.9,2.3,-1.8]};
@@ -541,6 +625,7 @@ function showDetail(oid){
   A.innerHTML=""; E.innerHTML="";
   function btn(label,fn,sub){ const b=document.createElement("button"); b.className="dBtn"+(sub?" sub":""); b.textContent=label; b.onclick=fn; A.appendChild(b); return b; }
   function closeBtn(){ btn("とじる",()=>unzoom(),true); }
+  if(CHAPTER===2){ showDetail2(oid,T,X,A,E,btn,closeBtn); return; }
 
   if(oid==="painting"){
     T.textContent="🖼️ 絵画「四つの星」";
@@ -749,6 +834,313 @@ function pushBook(num){
   } else { msg("カタッ。本が少し沈んだ。（"+S.bookSeq.length+"/4）"); }
 }
 
+
+// ================= Chapter 2: 『仕掛けた人の夜』 =================
+const DIARY2={
+1:"あの子は本の背表紙の数字が好きだった。宝探ごっこでは、いつも本棚から始めたものだ。",
+2:"時計の裏蓋は、あの子の小さな手でも開けられた。大きくなった今の手でも、きっと開けられる。",
+3:"仕掛けは全部、あの子の知っている場所に置く。知らない部屋では、宝探しにならないからな。",
+4:"番号は2人の誕生日。忘れるはずのない番号だ。わしが忘れても、あの子が覚えている。",
+5:"電池と電灯は別々に。離れたもの同士をくっつけるのが、宝探しの一番の醍醐味だった。",
+6:"大きくなってから「宝探ごっこは卒業だ」と言われた。それでも――もう一度だけ、遊んでほしかった。"
+};
+function task5Done(){ return G.batteryInBox&&G.boxLocked&&G.smallInVent&&G.drawerSet&&G.flashlightPlaced; }
+const TASKS2=[
+ {n:1,label:"本棚の本を、メモの図の並び（III・I・IV・II）に並べ替える",done:()=>G.booksDone},
+ {n:2,label:"銀の鍵を、時計の裏蓋に隠す",done:()=>G.silverInClock},
+ {n:3,label:"巻き鍵を、本棚の隠しスペースに入れて閉める",done:()=>G.task3Done},
+ {n:4,label:"金の鍵を金庫に入れ、番号を2人の誕生日に設定する",done:()=>G.safeSet},
+ {n:5,label:"電池と懐中電灯を分けて隠す",done:()=>task5Done()},
+ {n:6,label:"机で孫への手紙を書いて、机の上に残す",done:()=>G.letterWritten}
+];
+function allTasksDone(){ return TASKS2.every(t=>t.done()); }
+function nextTaskLabel(){ const t=TASKS2.find(t=>!t.done()); return t?("次の仕掛け："+t.label):"仕掛けは全部できた。あとはドアに鍵をかけるだけだ。"; }
+let storyCb=null;
+function showStory(title,text,cb){
+  document.getElementById("storyTitle").textContent=title;
+  document.getElementById("storyText").textContent=text;
+  storyCb=cb||null;
+  document.getElementById("storyScreen").classList.remove("hidden");
+}
+document.getElementById("storyClose").onclick=()=>{
+  document.getElementById("storyScreen").classList.add("hidden"); sfx.tap();
+  const cb=storyCb; storyCb=null; if(cb)cb();
+};
+function taskDone(n){
+  if(G.doneFlags[n])return; G.doneFlags[n]=true; sfx.ok();
+  showStory("📖 祖父の日記",DIARY2[n],()=>{ msg(nextTaskLabel()); refreshDetail(); });
+}
+function renderMemo(){
+  const el=document.getElementById("memoList"); el.innerHTML="";
+  TASKS2.forEach(t=>{
+    const d=document.createElement("div"); d.className="memoItem"+(t.done()?" done":"");
+    let html='<span class="st">'+(t.done()?"✅":"⬜")+'</span>'+t.label;
+    if(t.n===5){
+      html+='<br><span style="font-size:12px;opacity:.9">電池を小箱へ '+(G.batteryInBox?"✅":"⬜")+' ／ 小箱を施錠 '+(G.boxLocked?"✅":"⬜")+' ／ 小さい鍵を通気口へ '+(G.smallInVent?"✅":"⬜")+' ／ ドライバーを引き出しへ＋色順ロック '+(G.drawerSet?"✅":"⬜")+' ／ 懐中電灯をソファへ '+(G.flashlightPlaced?"✅":"⬜")+'</span>';
+    }
+    d.innerHTML=html; el.appendChild(d);
+  });
+  const fin=document.createElement("div"); fin.className="memoItem"+(allTasksDone()?"":" done");
+  fin.innerHTML='<span class="st">🔐</span>最後に、ドアに鍵をかけて帰る';
+  el.appendChild(fin);
+}
+document.getElementById("memoBtn").onclick=()=>{ renderMemo(); document.getElementById("memoScreen").classList.remove("hidden"); sfx.tap(); };
+document.getElementById("memoClose").onclick=()=>{ document.getElementById("memoScreen").classList.add("hidden"); sfx.tap(); };
+function finale2(){
+  if(G.cleared2)return; G.cleared2=true; S.cleared=true; sfx.door();
+  hideDetail(); document.getElementById("backBtn").style.display="none";
+  msg("鍵をかける音が、静かな部屋に響いた。");
+  document.getElementById("fade").style.opacity="1";
+  const sec=Math.floor((Date.now()-S.startTime)/1000);
+  const mm=String(Math.floor(sec/60)).padStart(2,"0"), ss=String(sec%60).padStart(2,"0");
+  setTimeout(()=>{
+    document.getElementById("endText2").textContent="鍵をかける音が、静かな廊下に響いた。\n仕掛けは全部、置いてきた。手紙も、机の上に。\n\n――さあ、宝探しを始めよう。\nあの子がこのドアを開ける日を、わしは楽しみに待っている。";
+    document.getElementById("endTime2").textContent="第2章クリアタイム："+mm+":"+ss;
+    document.getElementById("endScreen2").classList.remove("hidden");
+  },2600);
+}
+function pushBookSwap(idx){
+  sfx.tap();
+  if(G.bookSel<0){ G.bookSel=idx; refreshDetail(); return; }
+  if(G.bookSel===idx){ G.bookSel=-1; refreshDetail(); return; }
+  const tmp=G.booksOrder[G.bookSel]; G.booksOrder[G.bookSel]=G.booksOrder[idx]; G.booksOrder[idx]=tmp; G.bookSel=-1;
+  if(G.booksOrder.join(",")==="3,1,4,2"){ G.booksDone=true; taskDone(1); return; }
+  const RN={1:"I",2:"II",3:"III",4:"IV"};
+  msg("本を入れ替えた。今の並び："+G.booksOrder.map(n=>RN[n]).join("・"));
+  refreshDetail();
+}
+function updateDots2(){
+  const d=document.getElementById("colorDots2"); if(!d)return;
+  d.textContent="●".repeat(G.colorSeq2.length)+"○".repeat(4-G.colorSeq2.length);
+}
+function pushColor2(name){
+  const correct=["blue","green","red","yellow"];
+  G.colorSeq2.push(name); sfx.press();
+  if(G.colorSeq2.join(",")!==correct.slice(0,G.colorSeq2.length).join(",")){
+    msg("順番がちがう。これでは孫が開けられない。"); sfx.ng(); G.colorSeq2=[]; updateDots2(); return;
+  }
+  updateDots2();
+  if(G.colorSeq2.length===4){
+    G.drawerSet=true; msg("カチッ。色順ロックがかかった。"); sfx.drawer();
+    if(task5Done()) taskDone(5); else refreshDetail();
+  } else { msg("ピッ。（"+G.colorSeq2.length+"/4）"); }
+}
+function showDetail2(oid,T,X,A,E,btn,closeBtn){
+  if(oid==="painting"){
+    T.textContent="🖼️ 絵画「四つの星」";
+    X.textContent="孫の好きだった星の絵。青・緑・赤・黄の星が、横一列に光っている。";
+    closeBtn();
+  }
+  else if(oid==="bookshelf"){
+    T.textContent="📚 本棚";
+    let txt="";
+    if(!G.booksDone){
+      txt="背表紙にローマ数字の刻まれた本が4冊。今は I・II・III・IV ときちんと並んでいる。\nメモの図では、仕掛けの並びは「 III ・ I ・ IV ・ II 」。本を2冊タップすると入れ替わる。";
+      const RN={1:"I",2:"II",3:"III",4:"IV"}, BC={1:"#33526b",2:"#6b3a4a",3:"#5d4037",4:"#3f5a3a"};
+      const row=document.createElement("div"); row.className="colorRow";
+      G.booksOrder.forEach((num,idx)=>{
+        const b=document.createElement("button"); b.textContent=RN[num];
+        b.style.cssText="width:52px;height:66px;background:"+BC[num]+";color:#f5e9c8;border:"+(G.bookSel===idx?"3px solid #ffd166":"2px solid rgba(245,233,200,.45)")+";border-radius:4px 8px 8px 4px;font-family:Georgia,serif;font-weight:700;font-size:17px;cursor:pointer;box-shadow:inset 4px 0 0 rgba(0,0,0,.35)";
+        b.setAttribute("aria-label","本 "+RN[num]);
+        b.onclick=()=>pushBookSwap(idx); row.appendChild(b);
+      });
+      E.appendChild(row);
+    } else {
+      txt="本は、メモの図の通りの並びになっている。";
+    }
+    if(G.shelf2Open) txt+="\n本棚の隠しスペースが開いている。"+(G.windInShelf?"中には巻き鍵が収まっている。":"中は空だ。");
+    X.textContent=txt;
+    if(!G.shelf2Open){
+      btn("🗄️ 隠しスペースを開ける",()=>{ G.shelf2Open=true; shelfSecret.position.x=-4.10; sfx.open(); refreshDetail(); });
+    } else {
+      if(hasItem("c2_windkey")&&!G.windInShelf){
+        btn("⚙️ 巻き鍵を入れる",()=>{ G.windInShelf=true; removeItem("c2_windkey"); nicheKey.visible=true; sfx.keys(); msg("巻き鍵を隠しスペースに入れた。"); refreshDetail(); });
+      }
+      btn("🗄️ 隠しスペースを閉める",()=>{ G.shelf2Open=false; shelfSecret.position.x=-3.55; sfx.open();
+        if(G.windInShelf&&!G.task3Done){ G.task3Done=true; taskDone(3); } else refreshDetail(); });
+    }
+    closeBtn();
+  }
+  else if(oid==="clock"){
+    T.textContent="🕐 壁時計";
+    if(G.silverInClock){
+      X.textContent="時計の裏蓋の中には、銀の鍵が静かに収まっている。";
+    } else if(hasItem("c2_silverkey")){
+      X.textContent="長年使ってきた壁時計。裏蓋が開くようになっている。";
+      btn("🔑 銀の鍵を裏蓋に隠す",()=>{ G.silverInClock=true; removeItem("c2_silverkey"); sfx.ratchet(); taskDone(2); });
+    } else if(!G.silverTaken){
+      X.textContent="長年使ってきた壁時計。裏蓋が開くようになっている。銀の鍵は、まだ机の上だ。";
+    } else {
+      X.textContent="長年使ってきた壁時計。裏蓋が開くようになっている。";
+    }
+    closeBtn();
+  }
+  else if(oid==="desk"){
+    T.textContent="🖊️ デスク";
+    const left=[];
+    if(!G.silverTaken)left.push("銀の鍵");
+    if(!G.windTaken)left.push("巻き鍵");
+    if(!G.batteryTaken)left.push("電池");
+    if(!G.flashlightTaken2)left.push("懐中電灯");
+    if(!G.screwTaken)left.push("ドライバー");
+    let txt="今夜使う道具が、机の上に並べてある。";
+    txt+=left.length?("\n残っているのは："+left.join("、")+"。"):"\n道具は全部、手に取った。";
+    txt+="\n机の上には、家族写真と、孫のクレヨン画も置いてある。";
+    if(G.letterWritten) txt+="\n書き終えた手紙が、机の上に置いてある。";
+    X.textContent=txt;
+    if(!G.silverTaken) btn("🔑 銀の鍵を取る",()=>{ G.silverTaken=true; addItem("c2_silverkey"); sfx.keys(); msg("銀の鍵を手に入れた。"); refreshDetail(); });
+    if(!G.windTaken) btn("⚙️ 巻き鍵を取る",()=>{ G.windTaken=true; addItem("c2_windkey"); sfx.keys(); msg("巻き鍵を手に入れた。"); refreshDetail(); });
+    if(!G.batteryTaken) btn("🔋 電池を取る",()=>{ G.batteryTaken=true; addItem("c2_battery"); sfx.pick(); msg("電池を手に入れた。"); refreshDetail(); });
+    if(!G.flashlightTaken2) btn("🔦 懐中電灯を取る",()=>{ G.flashlightTaken2=true; addItem("c2_flashlight"); sfx.pick(); msg("懐中電灯を手に入れた。"); refreshDetail(); });
+    if(!G.screwTaken) btn("🪛 ドライバーを取る",()=>{ G.screwTaken=true; addItem("c2_screwdriver"); sfx.pick(); msg("ドライバーを手に入れた。"); refreshDetail(); });
+    btn("🖼️ 家族写真を見る",()=>{ G.photoSeen=true; showStory("🖼️ 家族写真","写真の中では、孫が小さな宝箱を抱えて笑っている。\n写真立てを裏返すと、走り書きがあった。\n\n「孫 ― 7月3日生まれ\n　わし ― 9月2日生まれ」\n\n金庫の番号は、この2つの日をつなげたものにしよう。"); },"sub");
+    btn("🖍️ クレヨン画を見る",()=>{ G.crayonSeen=true; showStory("🖍️ 孫のクレヨン画","クレヨンで描かれた、夜空の絵。\n星が4つ、横一列に並んでいる。\n\n青い星、緑の星、赤い星、黄色の星。\n\n引き出しの色順ロックは、この並びに合わせよう。"); },"sub");
+    if(!G.letterWritten) btn("✉️ 手紙を書く",()=>{
+      showStory("✉️ 孫への手紙","ペンを取り、手紙を書いた。\n\n「元気か。久しぶりの宝探しだ。\n　この部屋のどこかに、お前の好きなものを隠しておいた。\n　全部見つけられたら、また一緒にごはんを食べよう。\n\n　――じいじより」\n\n書き終えた手紙を、机の上に残した。",()=>{ G.letterWritten=true; taskDone(6); });
+    });
+    closeBtn();
+  }
+  else if(oid==="drawer"){
+    T.textContent="🗄️ デスクの引き出し";
+    if(G.drawerSet){
+      X.textContent="引き出しは色順ロックで閉まっている。星の並びの順で押せば開くが、もう開ける必要はない。";
+    } else if(!G.smallKeyTaken2){
+      X.textContent="引き出しの中には、小箱の小さい鍵が入っている。";
+      btn("🔑 小さい鍵を取る",()=>{ G.smallKeyTaken2=true; addItem("c2_smallkey"); sfx.keys(); msg("小さい鍵を手に入れた。"); refreshDetail(); });
+    } else if(G.screwInDrawer){
+      X.textContent="ドライバーは引き出しの中。あとは色順ロックを設定するだけだ。\nクレヨン画の星の並び（青・緑・赤・黄）の順にボタンを押そう。";
+      const dots=document.createElement("div"); dots.className="dots"; dots.id="colorDots2"; dots.textContent="○○○○"; E.appendChild(dots);
+      const row=document.createElement("div"); row.className="colorRow";
+      [["blue","#3498db"],["green","#2ecc71"],["red","#e74c3c"],["yellow","#f1c40f"]].forEach(([name,col])=>{
+        const b=document.createElement("button"); b.className="cBtn"; b.style.background=col; b.setAttribute("aria-label",name);
+        b.onclick=()=>pushColor2(name); row.appendChild(b);
+      });
+      E.appendChild(row);
+      btn("リセット",()=>{G.colorSeq2=[];updateDots2();},"sub");
+    } else if(G.smallInVent&&hasItem("c2_screwdriver")){
+      X.textContent="通気口の仕事は済んだ。ドライバーを引き出しに入れて、色順ロックをかけよう。";
+      btn("🪛 ドライバーを引き出しに入れる",()=>{ G.screwInDrawer=true; removeItem("c2_screwdriver"); sfx.drawer(); msg("ドライバーを引き出しに入れた。"); refreshDetail(); });
+    } else {
+      X.textContent="引き出しは空っぽだ。ドライバーは、通気口の仕事が終わってからここへ入れる。";
+    }
+    closeBtn();
+  }
+  else if(oid==="vent"){
+    T.textContent="🌬️ 通気口";
+    if(!G.vent2Open){
+      X.textContent="壁の高いところの通気口。4本のネジで留まっている。ここが、小さい鍵の隠し場所だ。";
+      btn("🪛 ドライバーでネジを外す",()=>{
+        if(selected!=="c2_screwdriver"){ msg("ドライバーをインベントリで選んでから通気口を調べよう。"); sfx.ng(); return; }
+        G.vent2Open=true; vent.material=mat(0x7f8c8d); msg("ネジが外れた！"); sfx.ratchet(); refreshDetail();
+      });
+    } else if(G.smallInVent){
+      X.textContent="通気口の中には、小さい鍵が隠してある。";
+    } else if(hasItem("c2_smallkey")){
+      if(G.boxLocked){
+        X.textContent="通気口は開いている。";
+        btn("🔑 小さい鍵を中に入れる",()=>{
+          if(selected!=="c2_smallkey"){ msg("小さい鍵をインベントリで選んでから通気口を調べよう。"); sfx.ng(); return; }
+          G.smallInVent=true; removeItem("c2_smallkey"); sfx.keys();
+          if(task5Done()) taskDone(5); else { msg("小さい鍵を通気口の中に隠した。"); refreshDetail(); }
+        });
+      } else {
+        X.textContent="通気口は開いている。ただし小さい鍵は、まず小箱の施錠に使ってから隠すものだ。";
+      }
+    } else {
+      X.textContent="通気口は開いている。中は空だ。";
+    }
+    closeBtn();
+  }
+  else if(oid==="smallbox"){
+    T.textContent="📦 鍵付きの小箱";
+    if(G.boxLocked){
+      X.textContent="小箱には電池が入っていて、鍵がかかっている。";
+    } else if(G.batteryInBox){
+      X.textContent="小箱の中には電池が入っている。";
+      btn("🔑 小さい鍵で施錠する",()=>{
+        if(selected!=="c2_smallkey"){ msg("小さい鍵をインベントリで選んでから小箱を調べよう。"); sfx.ng(); return; }
+        G.boxLocked=true; sfx.boxOpen(); msg("カチッ。小箱に鍵をかけた。");
+        if(task5Done()) taskDone(5); else refreshDetail();
+      });
+    } else if(hasItem("c2_battery")){
+      X.textContent="デスクの上の木箱。ここに電池を入れる。";
+      btn("🔋 電池を小箱に入れる",()=>{ G.batteryInBox=true; removeItem("c2_battery"); sfx.pick(); msg("電池を小箱に入れた。"); refreshDetail(); });
+    } else {
+      X.textContent="デスクの上の木箱。電池をここに入れて、鍵をかける予定だ。";
+    }
+    closeBtn();
+  }
+  else if(oid==="sofa"){
+    T.textContent="🛋️ ソファ";
+    if(G.flashlightPlaced){
+      X.textContent="ソファの脇には、懐中電灯が置いてある。";
+    } else if(hasItem("c2_flashlight")){
+      X.textContent="孫がよく昼寝をしていたソファ。脇のクッションの影が、ちょうどいい隠し場所だ。";
+      btn("🔦 懐中電灯をソファの脇に置く",()=>{ G.flashlightPlaced=true; removeItem("c2_flashlight"); sfx.pick();
+        if(task5Done()) taskDone(5); else { msg("懐中電灯をソファの脇に置いた。"); refreshDetail(); } });
+    } else {
+      X.textContent="孫がよく昼寝をしていたソファ。今夜はここに、懐中電灯を置く。";
+    }
+    closeBtn();
+  }
+  else if(oid==="dark"){
+    T.textContent="🌑 デスク下の暗がり";
+    X.textContent="デスクの下の壁。ここには、番号の控えを小さく書いておいた。孫が光で照らす日を想像しながら。";
+    closeBtn();
+  }
+  else if(oid==="safe"){
+    T.textContent="🔢 金庫（数字錠）";
+    if(G.safeSet){
+      X.textContent="金庫には金の鍵が収まり、番号も設定済みだ。";
+    } else if(!G.goldInSafe){
+      X.textContent="今夜は、この金庫に金の鍵を収めて、番号を設定する。";
+      if(hasItem("c2_goldkey")){
+        btn("🗝️ 金の鍵を金庫に入れる",()=>{ G.goldInSafe=true; removeItem("c2_goldkey"); sfx.keys(); msg("金の鍵を金庫に入れた。"); refreshDetail(); });
+      }
+    } else {
+      X.textContent="金の鍵は金庫の中。あとは4桁の番号を設定する。\n番号は、2人の誕生日をつなげたもの――家族写真の裏の走り書きが手がかりだ。";
+      const disp=document.createElement("div"); disp.id="safeDisplay"; disp.textContent="____"; E.appendChild(disp);
+      const pad=document.createElement("div"); pad.className="pad";
+      let input="";
+      const upd=()=>{disp.textContent=(input+"____").slice(0,4);};
+      "123456789".split("").concat(["C","0"]).forEach(k=>{
+        const b=document.createElement("button"); b.textContent=k;
+        b.onclick=()=>{
+          if(k==="C"){ input=""; }
+          else if(input.length<4){ input+=k; sfx.dial(); }
+          upd();
+        };
+        pad.appendChild(b);
+      });
+      E.appendChild(pad);
+      btn("✔ この番号に設定する",()=>{
+        if(input==="7392"){ G.safeSet=true; sfx.safe(); taskDone(4); return; }
+        msg("この番号では、孫には開けられない…。"); sfx.ng(); input=""; upd();
+      });
+      btn("クリア",()=>{ input=""; upd(); },"sub");
+    }
+    closeBtn();
+  }
+  else if(oid==="door"){
+    T.textContent="🚪 出口のドア";
+    if(allTasksDone()){
+      X.textContent="今夜の仕掛けは、全部置き終わった。\nあとは、このドアに鍵をかけて帰るだけだ。";
+      btn("🔐 ドアに鍵をかける",()=>finale2());
+    } else {
+      const rest=TASKS2.filter(t=>!t.done()).length;
+      X.textContent="玄関のドア。仕掛けが全部置き終わったら、ここに鍵をかけて帰る。\n残りの仕掛けは "+rest+" つ。📝メモで確認できる。";
+    }
+    closeBtn();
+  }
+  else if(oid==="plant"){
+    T.textContent="🪴 観葉植物"; X.textContent="観葉植物。孫が小さい頃、水やりを手伝ってくれた。"; closeBtn();
+  }
+  else if(oid==="rug"){
+    T.textContent="🧶 ラグ"; X.textContent="ラグ。孫と宝探ごっこをして、よく転がって遊んだ場所だ。"; closeBtn();
+  }
+  else { closeBtn(); }
+}
+
 // ---------- Hint system (v7) ----------
 let hintCount=0, hintLevel=0, hintStageIdx=-1;
 const HINT_STEPS=[
@@ -850,11 +1242,32 @@ setInterval(()=>{
   const sec=Math.floor((Date.now()-S.startTime)/1000);
   document.getElementById("timer").textContent=String(Math.floor(sec/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0");
 },500);
-document.getElementById("startBtn").onclick=()=>{ initAudio();
+function startChapter(n){
+  initAudio();
   document.getElementById("startScreen").style.display="none";
   S.started=true; S.startTime=Date.now(); sfx.tap();
-  msg("閉じ込められちゃった…。周りをよく見回してみよう。");
-};
+  if(n===1){
+    msg("閉じ込められちゃった…。周りをよく見回してみよう。");
+    return;
+  }
+  CHAPTER=2;
+  document.getElementById("titleBadge").textContent="🌇 仕掛けた人の夜";
+  document.getElementById("hintBtn").classList.add("hidden");
+  document.getElementById("memoBtn").classList.remove("hidden");
+  document.getElementById("hintLine").textContent="ドラッグ：見回す ／ タップ：調べる ／ 📝メモ：今夜の仕掛けを確認";
+  scene.background=new THREE.Color(0x2a1608);
+  hemiLight.color.set(0xffd9a0); hemiLight.intensity=0.45;
+  ambLight.color.set(0xffd9a0); ambLight.intensity=0.25;
+  keyLight.color.set(0xffb36b); keyLight.intensity=0.3;
+  deskLight.color.set(0xffd9a0); deskLight.intensity=0.8;
+  renderer.toneMappingExposure=1.0;
+  sunsetWindow.visible=true; sunsetLight.intensity=0.55;
+  addItem("c2_goldkey"); selected=null; renderInv();
+  msg("夕暮れの書斎。今夜、ここに宝探しの仕掛けを置いていく。");
+  showStory("第2章『仕掛けた人の夜』","何年も前のある夕暮れ。\nこの書斎の主である祖父は、机に向かってメモを書いていた。\n\n疎遠になってしまった孫に、もう一度だけ宝探ごっこをしてほしくて。\n今夜、この部屋に仕掛けを置いていく。\n\n📝メモを見ながら、6つの仕掛けを置いていこう。");
+}
+document.getElementById("startBtn1").onclick=()=>startChapter(1);
+document.getElementById("startBtn2").onclick=()=>startChapter(2);
 renderInv();
 </script>
 </body>
