@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>閉ざされた書斎 | 3D脱出ゲーム</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#1a120b;font-family:"Hiragino Sans","Noto Sans JP",sans-serif;color:#fff;touch-action:none;overscroll-behavior:none;position:fixed}
+#scene{position:fixed;inset:0}
+canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between}
+#topbar{padding:calc(10px + env(safe-area-inset-top)) 12px 0;display:flex;justify-content:space-between;align-items:flex-start}
+#titleBadge{background:rgba(20,12,6,.72);border:1px solid rgba(255,210,140,.35);padding:6px 10px;border-radius:999px;font-size:12px;letter-spacing:.08em}
+#timer{background:rgba(20,12,6,.72);padding:6px 10px;border-radius:999px;font-size:12px}
+#msg{margin:10px 12px 0;background:rgba(20,12,6,.82);border:1px solid rgba(255,210,140,.25);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.55;min-height:44px;pointer-events:none}
+#bottom{padding:0 10px calc(10px + env(safe-area-inset-bottom))}
+#hintLine{text-align:center;font-size:11px;opacity:.85;margin-bottom:6px;text-shadow:0 1px 3px #000}
+#inventory{pointer-events:auto;display:flex;gap:8px;justify-content:flex-start;overflow-x:auto;padding:8px;background:rgba(20,12,6,.82);border-radius:14px;border:1px solid rgba(255,210,140,.25);min-height:74px}
+.invItem{flex:0 0 auto;width:64px;text-align:center;background:#3a2818;border:2px solid #6b4a2a;border-radius:10px;padding:6px 2px;font-size:11px;cursor:pointer;color:#fff}
+.invItem.icon{font-size:24px;display:block;line-height:1.2}
+.invItem.sel{border-color:#ffd166;background:#6b4a1f;box-shadow:0 0 0 2px rgba(255,209,102,.4)}
+.invEmpty{font-size:12px;opacity:.7;padding:14px 6px}
+.overlay{position:fixed;inset:0;background:rgba(12,7,3,.88);display:flex;align-items:center;justify-content:center;z-index:30;padding:18px}
+.card{background:linear-gradient(160deg,#3b2413,#241407);border:1px solid #c89b5a;border-radius:20px;padding:26px 22px;max-width:420px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.card h1{font-size:26px;margin:0 0 8px;letter-spacing:.06em}
+.card h2{font-size:22px;margin:0 0 10px}
+.card p{font-size:14px;line-height:1.7;opacity:.95}
+.btn{pointer-events:auto;background:#ffd166;color:#241407;border:none;border-radius:999px;padding:13px 26px;font-size:16px;font-weight:700;cursor:pointer;margin-top:14px}
+.btn:active{transform:scale(.97)}
+#detail{position:fixed;left:0;right:0;bottom:0;z-index:20;display:none;padding:0 10px calc(92px + env(safe-area-inset-bottom))}
+#detailInner{background:rgba(28,17,8,.97);border:1px solid rgba(255,210,140,.45);border-radius:16px;padding:14px 14px 12px;max-height:52vh;overflow-y:auto}
+#detailInner h3{margin:0 0 6px;font-size:17px}
+#detailInner p{margin:0 0 10px;font-size:14px;line-height:1.6;white-space:pre-line}
+.dActions{display:flex;flex-wrap:wrap;gap:8px}
+.dBtn{background:#ffd166;color:#241407;border:none;border-radius:10px;padding:10px 14px;font-size:14px;font-weight:700;cursor:pointer}
+.dBtn.sub{background:#5a3d22;color:#ffe9bd}
+.dBtn:disabled{opacity:.45}
+#backBtn{position:fixed;right:12px;top:calc(118px + env(safe-area-inset-top));z-index:21;display:none;background:rgba(20,12,6,.85);color:#ffd166;border:1px solid #ffd166;border-radius:999px;padding:9px 14px;font-size:13px;pointer-events:auto;cursor:pointer}
+.colorRow{display:flex;gap:10px;justify-content:center;margin:10px 0}
+.cBtn{width:52px;height:52px;border-radius:50%;border:3px solid rgba(255,255,255,.7);cursor:pointer}
+.dots{text-align:center;font-size:20px;letter-spacing:8px;min-height:26px}
+#safeDisplay{background:#0d1f0d;color:#7dff8a;font-family:monospace;font-size:28px;letter-spacing:10px;text-align:center;border-radius:8px;padding:8px;margin:8px 0}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:240px;margin:0 auto}
+.pad button{background:#3a2818;color:#fff;border:1px solid #8a6238;border-radius:10px;padding:12px;font-size:18px;cursor:pointer}
+.pad button:active{background:#6b4a2a}
+.hidden{display:none!important}
+@media (orientation:landscape){#detailInner{max-height:62vh}#msg{font-size:13px}}
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<div id="hud">
+<div>
+<div id="topbar"><div id="titleBadge">🔐 閉ざされた書斎</div><div id="timer">00:00</div></div>
+<div id="msg">ドラッグで見回して、気になるところをタップしてみよう。</div>
+</div>
+<div id="bottom">
+<div id="hintLine">ドラッグ：見回す ／ タップ：調べる ／ アイテム同士タップ：組み合わせ</div>
+<div id="inventory"><div class="invEmpty">アイテムはまだない</div></div>
+</div>
+</div>
+<button id="backBtn">← もどる</button>
+<div id="detail"><div id="detailInner"><h3 id="dTitle"></h3><p id="dText"></p><div id="dExtra"></div><div class="dActions" id="dActions"></div></div></div>
+
+<div class="overlay" id="startScreen">
+<div class="card">
+<div style="font-size:44px">🗝️</div>
+<h1>閉ざされた書斎</h1>
+<p>目が覚めると、見知らぬ書斎に閉じ込められていた…。<br>部屋を調べて、5つの謎を解いて脱出しよう。</p>
+<p>👆 ドラッグで見回す<br>👆 タップで調べる<br>🎒 アイテムは選んで使う／組み合わせもできる</p>
+<p style="opacity:.8;font-size:12px">想定プレイ時間：5〜8分</p>
+<button class="btn" id="startBtn">スタート</button>
+</div>
+</div>
+
+<div class="overlay hidden" id="clearScreen">
+<div class="card">
+<div style="font-size:44px">🎉</div>
+<h2>脱出成功！</h2>
+<p id="clearText"></p>
+<p>5つの謎をすべて解いたね。おつかれさま！</p>
+<button class="btn" onclick="location.reload()">もう一度遊ぶ</button>
+</div>
+</div>
+
+<script>
+"use strict";
+// ---------- Sound ----------
+let audioCtx=null;
+function beep(freq,dur,type,vol){
+try{
+if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+o.type=type||"sine"; o.frequency.value=freq||660;
+g.gain.value=vol||0.06; o.connect(g); g.connect(audioCtx.destination);
+o.start(); g.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+(dur||0.12));
+o.stop(audioCtx.currentTime+(dur||0.12));
+}catch(e){}
+}
+const sfx={tap:()=>beep(520,.07),pick:()=>{beep(660,.1);setTimeout(()=>beep(880,.12),90)},ok:()=>{beep(523,.1);setTimeout(()=>beep(659,.1),100);setTimeout(()=>beep(784,.18),200)},ng:()=>beep(180,.2,"square",.05),open:()=>{beep(392,.12);setTimeout(()=>beep(587,.2),110)}};
+
+// ---------- State ----------
+const S={started:false,startTime:0,elapsed:0,
+drawerOpen:false,screwdriverTaken:false,ventOpen:false,smallKeyTaken:false,
+boxOpen:false,batteryTaken:false,flashlightTaken:false,hasLit:false,codeRevealed:false,
+safeOpen:false,exitKeyTaken:false,cleared:false,colorSeq:[]};
+let inventory=[]; // {id,name,icon,desc}
+let selected=null;
+const ITEMS={
+screwdriver:{name:"ドライバー",icon:"🪛",desc:"先が十字のドライバー。ネジを回せそう。"},
+smallkey:{name:"小さい鍵",icon:"🔑",desc:"通気口の中にあった小さな鍵。"},
+battery:{name:"電池",icon:"🔋",desc:"単三電池が2本。何かに使えそう。"},
+flashlight:{name:"懐中電灯",icon:"🔦",desc:"電池が入っていない懐中電灯。"},
+flashlight_lit:{name:"光る懐中電灯",icon:"🔦",desc:"電池を入れた懐中電灯。暗い場所を照らせる。"},
+exitkey:{name:"出口の鍵",icon:"🗝️",desc:"金庫にあった重い鍵。これでドアが開くはず。"}
+};
+function hasItem(id){return inventory.some(i=>i.id===id)}
+function addItem(id){ if(hasItem(id))return; inventory.push(Object.assign({id:id},ITEMS[id])); renderInv();}
+function removeItem(id){ inventory=inventory.filter(i=>i.id!==id); if(selected===id)selected=null; renderInv();}
+function msg(t){ document.getElementById("msg").textContent=t;}
+function renderInv(){
+const el=document.getElementById("inventory");
+if(!inventory.length){el.innerHTML='<div class="invEmpty">アイテムはまだない</div>';return;}
+el.innerHTML="";
+inventory.forEach(it=>{
+const d=document.createElement("div"); d.className="invItem"+(selected===it.id?" sel":"");
+d.innerHTML='<span class="icon">'+it.icon+'</span>'+it.name;
+d.onclick=()=>onInvTap(it.id);
+el.appendChild(d);
+});
+}
+function onInvTap(id){
+sfx.tap();
+if(selected && selected!==id){
+// try combine
+const pair=[selected,id].sort().join("+");
+if(pair==="battery+flashlight"){
+removeItem("battery"); removeItem("flashlight");
+S.hasLit=true; addItem("flashlight_lit"); selected="flashlight_lit";
+msg("電池と懐中電灯を組み合わせた！「光る懐中電灯」になった。暗い場所を照らしてみよう。");
+sfx.ok(); renderInv(); refreshDetail(); return;
+}
+msg("その2つは組み合わせられないみたい。"); sfx.ng();
+selected=id; renderInv(); return;
+}
+selected = (selected===id? null:id);
+if(selected){ const it=ITEMS[selected]; msg(""+it.desc+" ― 使いたい場所をタップしてね。");}
+renderInv();
+}
+
+// ---------- Three.js Scene ----------
+const container=document.getElementById("scene");
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x1a120b);
+scene.fog=new THREE.Fog(0x1a120b,12,22);
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.1,100);
+camera.position.set(0,1.6,0);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+container.appendChild(renderer.domElement);
+
+scene.add(new THREE.AmbientLight(0xffe6c0,0.55));
+const keyLight=new THREE.PointLight(0xffd9a0,0.9,18); keyLight.position.set(0,2.9,0); keyLight.castShadow=true; scene.add(keyLight);
+const fill=new THREE.PointLight(0xffb36b,0.35,12); fill.position.set(3,2,-3); scene.add(fill);
+
+function mat(c,r){ return new THREE.MeshStandardMaterial({color:c,roughness:r==null?0.85:r,metalness:0.05});}
+function box(w,h,d,c,x,y,z,ry){
+const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));
+m.position.set(x,y,z); if(ry)m.rotation.y=ry; m.castShadow=true; m.receiveShadow=true; scene.add(m); return m;
+}
+// Floor / walls / ceiling
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(10,10),mat(0x8a5a2e,0.9));
+floor.rotation.x=-Math.PI/2; floor.receiveShadow=true; scene.add(floor);
+for(let i=0;i<5;i++) box(10,0.02,0.18,0x6f421e,-0,0.011,-4+i*2);
+function wall(w,h,c,x,y,z,ry){ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat(c)); m.position.set(x,y,z); m.rotation.y=ry||0; m.receiveShadow=true; scene.add(m); return m;}
+wall(10,3.2,0xe8d3ae,0,1.6,-5,0); // north
+wall(10,3.2,0xdfc69c,0,1.6,5,Math.PI); // south
+wall(10,3.2,0xe2cda6,5,1.6,0,-Math.PI/2); // east
+wall(10,3.2,0xe2cda6,-5,1.6,0,Math.PI/2); // west
+const ceil=new THREE.Mesh(new THREE.PlaneGeometry(10,10),mat(0xf3e5c8)); ceil.rotation.x=Math.PI/2; ceil.position.y=3.2; scene.add(ceil);
+box(10,0.12,0.25,0x5d3a1a,0,0.06,-4.92); box(10,0.12,0.25,0x5d3a1a,0,0.06,4.92);
+box(0.25,0.12,10,0x5d3a1a,4.92,0.06,0); box(0.25,0.12,10,0x5d3a1a,-4.92,0.06,0);
+// Lamp
+box(0.06,0.5,0.06,0x333333,0,2.95,0);
+const lampShade=new THREE.Mesh(new THREE.ConeGeometry(0.45,0.4,20,1,true),new THREE.MeshStandardMaterial({color:0xffc46b,roughness:.6,side:THREE.DoubleSide,emissive:0x664411}));
+lampShade.position.set(0,2.65,0); scene.add(lampShade);
+
+const interactables=[]; // meshes with userData.oid
+function reg(mesh,oid){ mesh.userData.oid=oid; interactables.push(mesh); return mesh;}
+
+// --- North: Bookshelf (x -3.2, z -4.7) ---
+box(2.4,2.2,0.5,0x5d3a1a,-3.2,1.1,-4.7);
+const bookCols=[0xc0392b,0x2471a3,0x229954,0xf1c40f,0x8e44ad,0xd35400,0x16a085,0x2e4053];
+for(let s=0;s<3;s++) for(let b=0;b<6;b++){
+const bk=box(0.22,0.55+((b%3)*0.05),0.32,bookCols[(s*6+b)%8],-4.15+b*0.32,0.55+s*0.62,-4.68);
+if(s===1) reg(bk,"bookshelf");
+}
+reg(box(0.1,0.1,0.1,0xffffff,-3.2,1.1,-4.4),"bookshelf"); // invisible-ish hit proxy center (small)
+// Painting (north center)
+const paintFrame=reg(box(1.5,1.05,0.08,0x8a6238,0.3,1.85,-4.94),"painting");
+const paintCanvas=new THREE.Mesh(new THREE.PlaneGeometry(1.3,0.85),mat(0x2c3e70)); paintCanvas.position.set(0.3,1.85,-4.89); scene.add(paintCanvas);
+const starCols=[0x3498db,0x2ecc71,0xe74c3c,0xf1c40f];
+starCols.forEach((c,i)=>{
+const st=new THREE.Mesh(new THREE.CircleGeometry(0.11,5),new THREE.MeshBasicMaterial({color:c}));
+st.position.set(-0.15+i*0.3,1.85,-4.88); scene.add(st);
+});
+// Vent (north right, high)
+const vent=reg(box(0.9,0.6,0.08,0xbdc3c7,3.4,2.55,-4.94),"vent");
+for(let i=0;i<4;i++) box(0.75,0.05,0.02,0x7f8c8d,3.4,2.38+i*0.12,-4.89);
+// Desk (east wall)
+const deskTop=reg(box(0.9,0.08,2.2,0x6f421e,4.5,0.78,0),"desk");
+box(0.08,0.78,2.1,0x5d3a1a,4.92,0.39,0); box(0.8,0.7,0.08,0x5d3a1a,4.5,0.35,-1.05); box(0.8,0.7,0.08,0x5d3a1a,4.5,0.35,1.05);
+// Drawer front on desk (facing center)
+const drawer=reg(box(0.06,0.42,0.9,0xa06a30,4.02,0.55,0),"drawer");
+box(0.04,0.05,0.3,0xffd166,3.98,0.55,0);
+// Desk lamp + paper
+box(0.05,0.4,0.05,0x2e4053,4.6,1.02,-0.7);
+const paper=box(0.4,0.01,0.55,0xfdfefe,4.5,0.83,0.55); paper.rotation.y=0.3;
+// Locked small box on desk
+const smallBox=reg(box(0.45,0.28,0.35,0x7d3c1a,4.5,0.96,-0.15),"smallbox");
+box(0.47,0.05,0.37,0xffd166,4.5,1.11,-0.15);
+// Dark under desk
+const darkSpot=reg(box(0.7,0.6,0.9,0x111111,4.55,0.3,0.75),"dark");
+darkSpot.material=new THREE.MeshBasicMaterial({color:0x0a0a0a});
+// Sofa (west)
+const sofaBase=reg(box(0.9,0.5,2.0,0x7b241c,-4.5,0.35,0.5),"sofa");
+box(0.25,0.9,2.0,0x922b21,-4.85,0.6,0.5); box(0.9,0.25,0.35,0x922b21,-4.5,0.55,-0.42); box(0.9,0.25,0.35,0x922b21,-4.5,0.55,1.42);
+box(0.55,0.35,0.55,0xf39c6b,-4.45,0.72,0.1);
+// Plant (west-north corner)
+const plant=reg(box(0.45,0.5,0.45,0xa0522d,-4.4,0.25,-4.2),"plant");
+for(let i=0;i<5;i++){ const leaf=new THREE.Mesh(new THREE.ConeGeometry(0.12,0.7,6),mat(0x229954)); leaf.position.set(-4.4+(i-2)*0.1,0.85,-4.2+(i%2)*0.12); leaf.rotation.z=(i-2)*0.25; scene.add(leaf);}
+// Rug (center floor)
+const rug=new THREE.Mesh(new THREE.PlaneGeometry(3.2,2.4),mat(0x922b21,1)); rug.rotation.x=-Math.PI/2; rug.rotation.z=0.15; rug.position.set(-0.6,0.02,0.8); rug.receiveShadow=true; scene.add(rug); reg(rug,"rug");
+// Door (south center)
+const door=reg(box(1.1,2.3,0.1,0x5d3a1a,0,1.15,4.94),"door");
+box(1.24,2.44,0.05,0x8a6238,0,1.22,4.97);
+const knob=new THREE.Mesh(new THREE.SphereGeometry(0.06,12,12),new THREE.MeshStandardMaterial({color:0xffd166,metalness:.7,roughness:.3})); knob.position.set(-0.42,1.05,4.86); scene.add(knob); reg(knob,"door");
+// Safe (south, beside door)
+const safe=reg(box(0.7,0.9,0.45,0x2e4053,1.6,0.45,4.7),"safe");
+box(0.5,0.5,0.03,0x1a252f,1.6,0.55,4.46);
+const safeDial=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,0.05,16),new THREE.MeshStandardMaterial({color:0xffd166,metalness:.6,roughness:.35})); safeDial.rotation.x=Math.PI/2; safeDial.position.set(1.6,0.55,4.44); scene.add(safeDial); reg(safeDial,"safe");
+// Window with curtains (west-north) flavor on north? Add clock on east wall
+const clockBase=new THREE.Mesh(new THREE.CylinderGeometry(0.32,0.32,0.05,24),mat(0xfdfefe)); clockBase.rotation.z=Math.PI/2; clockBase.position.set(4.94,2.3,-1.8); scene.add(clockBase); reg(clockBase,"clock");
+
+// ---------- Camera control ----------
+let yaw=0,pitch=0,targetYaw=0,targetPitch=0,targetFov=70,zoomed=null;
+const objPos={painting:[0.3,1.85,-4.9],bookshelf:[-3.2,1.2,-4.6],vent:[3.4,2.55,-4.9],desk:[4.5,0.8,0],drawer:[4.0,0.55,0],smallbox:[4.5,0.96,-0.15],dark:[4.55,0.3,0.75],sofa:[-4.5,0.5,0.5],plant:[-4.4,0.6,-4.2],rug:[-0.6,0.05,0.8],door:[0,1.15,4.9],safe:[1.6,0.55,4.6],clock:[4.9,2.3,-1.8]};
+function faceObject(oid){
+const p=objPos[oid]; if(!p)return;
+targetYaw=Math.atan2(-p[0],-p[2]);
+const dist=Math.hypot(p[0],p[2]); targetPitch=Math.max(-0.5,Math.min(0.5,Math.atan2(p[1]-1.6,dist)));
+targetFov=46;
+}
+function unzoom(){ targetFov=70; zoomed=null; hideDetail(); document.getElementById("backBtn").style.display="none";}
+document.getElementById("backBtn").onclick=()=>{sfx.tap();unzoom();};
+
+let dragging=false,moved=0,lastX=0,lastY=0,downT=0;
+const el=renderer.domElement;
+el.addEventListener("pointerdown",e=>{dragging=true;moved=0;lastX=e.clientX;lastY=e.clientY;downT=Date.now();el.setPointerCapture(e.pointerId);});
+el.addEventListener("pointermove",e=>{
+if(!dragging)return;
+const dx=e.clientX-lastX,dy=e.clientY-lastY; moved+=Math.abs(dx)+Math.abs(dy); lastX=e.clientX; lastY=e.clientY;
+targetYaw-=dx*0.0042; targetPitch-=dy*0.0032;
+targetPitch=Math.max(-0.55,Math.min(0.55,targetPitch));
+if(zoomed && moved>30){ /* keep zoom fov while looking slightly */}
+});
+el.addEventListener("pointerup",e=>{
+dragging=false;
+if(moved<8 && Date.now()-downT<400) handleTap(e.clientX,e.clientY);
+});
+const ray=new THREE.Raycaster(), mouseV=new THREE.Vector2();
+function handleTap(cx,cy){
+mouseV.x=(cx/innerWidth)*2-1; mouseV.y=-(cy/innerHeight)*2+1;
+ray.setFromCamera(mouseV,camera);
+const hits=ray.intersectObjects(interactables,false);
+if(hits.length){ const oid=hits[0].object.userData.oid; zoomed=oid; faceObject(oid); document.getElementById("backBtn").style.display="block"; showDetail(oid); sfx.tap();}
+}
+function animate(){
+requestAnimationFrame(animate);
+// smooth shortest-angle yaw lerp
+let dy=targetYaw-yaw; while(dy>Math.PI)dy-=Math.PI*2; while(dy<-Math.PI)dy+=Math.PI*2;
+yaw+=dy*0.07; pitch+=(targetPitch-pitch)*0.07;
+camera.fov+=(targetFov-camera.fov)*0.08; camera.updateProjectionMatrix();
+const dir=new THREE.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
+camera.lookAt(camera.position.clone().add(dir));
+lampShade.rotation.y+=0.002;
+renderer.render(scene,camera);
+}
+animate();
+addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+</script>
+<script>
+"use strict";
+// ---------- Detail / Puzzle logic ----------
+let currentDetail=null;
+function hideDetail(){ document.getElementById("detail").style.display="none"; currentDetail=null; }
+function refreshDetail(){ if(currentDetail) showDetail(currentDetail); }
+function showDetail(oid){
+  currentDetail=oid;
+  const T=document.getElementById("dTitle"),X=document.getElementById("dText"),A=document.getElementById("dActions"),E=document.getElementById("dExtra");
+  document.getElementById("detail").style.display="block";
+  A.innerHTML=""; E.innerHTML="";
+  function btn(label,fn,sub){ const b=document.createElement("button"); b.className="dBtn"+(sub?" sub":""); b.textContent=label; b.onclick=fn; A.appendChild(b); return b; }
+  function closeBtn(){ btn("とじる",()=>unzoom(),true); }
+
+  if(oid==="painting"){
+    T.textContent="🖼️ 絵画「四つの星」";
+    X.textContent="金色の額縁の絵。夜空に4つの星が横一列に光っている。\n左から ― 🔵青　🟢緑　🔴赤　🟡黄 ― の順だ。\nなにかの順番のヒントかもしれない。覚えておこう：青→緑→赤→黄";
+    closeBtn();
+  }
+  else if(oid==="bookshelf"){
+    T.textContent="📚 本棚";
+    X.textContent="小説や辞典がぎっしり。背表紙を調べたが鍵らしきものはない。\n机の引き出しの色ボタンと、絵画の星の並びが気になる…。";
+    closeBtn();
+  }
+  else if(oid==="clock"){
+    T.textContent="🕐 壁時計"; X.textContent="時計はゆっくり動いている。特に変わったところはない。部屋は静かだ。"; closeBtn();
+  }
+  else if(oid==="plant"){
+    T.textContent="🪴 観葉植物"; X.textContent="土をほじってみたが何も埋まっていない。葉っぱが元気に伸びているだけだ。"; closeBtn();
+  }
+  else if(oid==="rug"){
+    T.textContent="🧶 ラグ"; X.textContent="ラグをめくってみた。床板があるだけで、隠し扉はないみたい。"; closeBtn();
+  }
+  else if(oid==="desk"){
+    T.textContent="🖊️ デスク";
+    X.textContent="立派な木のデスク。紙とペンがある。\n・手前の引き出しには色ボタンの鍵がついている\n・上には鍵付きの小箱\n・デスクの下は真っ暗で何も見えない（暗がりは別に調べられる）";
+    closeBtn();
+  }
+  else if(oid==="drawer"){
+    T.textContent="🗄️ デスクの引き出し";
+    if(!S.drawerOpen){
+      X.textContent="引き出しには4色のボタン。絵画の星の順番（青→緑→赤→黄）どおりに押してみよう。押した順番がちがうとリセットされる。";
+      const dots=document.createElement("div"); dots.className="dots"; dots.id="colorDots"; dots.textContent="○○○○"; E.appendChild(dots);
+      const row=document.createElement("div"); row.className="colorRow";
+      [["blue","#3498db"],["green","#2ecc71"],["red","#e74c3c"],["yellow","#f1c40f"]].forEach(([name,col])=>{
+        const b=document.createElement("button"); b.className="cBtn"; b.style.background=col; b.setAttribute("aria-label",name);
+        b.onclick=()=>pushColor(name); row.appendChild(b);
+      });
+      E.appendChild(row);
+      btn("リセット",()=>{S.colorSeq=[];updateDots();},"sub");
+    } else if(!S.screwdriverTaken){
+      X.textContent="引き出しが開いている。中にドライバーが入っている！";
+      btn("🪛 ドライバーを取る",()=>{ S.screwdriverTaken=true; addItem("screwdriver"); msg("ドライバーを手に入れた！ネジで留まった場所を探そう。"); sfx.pick(); refreshDetail(); });
+    } else {
+      X.textContent="引き出しは空っぽだ。"; 
+    }
+    closeBtn();
+  }
+  else if(oid==="vent"){
+    T.textContent="🌬️ 通気口";
+    if(!S.ventOpen){
+      X.textContent="壁の高いところの通気口。4本のネジでしっかり留まっている。ドライバーがあれば外せそうだ。\n（インベントリでドライバーを選んでからボタンを押してね）";
+      btn("🪛 ドライバーでネジを外す",()=>{
+        if(selected!=="screwdriver"){ msg("ドライバーをインベントリで選んでから通気口を調べよう。"); sfx.ng(); return; }
+        S.ventOpen=true; vent.material=mat(0x7f8c8d); msg("ネジが外れた！通気口の中をのぞいてみよう。"); sfx.open(); refreshDetail();
+      });
+    } else if(!S.smallKeyTaken){
+      X.textContent="通気口の奥に何か光るものが…小さい鍵だ！";
+      btn("🔑 小さい鍵を取る",()=>{ S.smallKeyTaken=true; addItem("smallkey"); msg("小さい鍵を手に入れた！鍵穴のある小箱がデスクの上にあったね。"); sfx.pick(); refreshDetail(); });
+    } else { X.textContent="通気口の中はもう空っぽだ。"; }
+    closeBtn();
+  }
+  else if(oid==="smallbox"){
+    T.textContent="📦 鍵付きの小箱";
+    if(!S.boxOpen){
+      X.textContent="デスクの上の木箱。小さな鍵穴がある。\n（インベントリで小さい鍵を選んでからボタンを押してね）";
+      btn("🔑 小さい鍵で開ける",()=>{
+        if(selected!=="smallkey"){ msg("小さい鍵をインベントリで選んでから小箱を調べよう。"); sfx.ng(); return; }
+        S.boxOpen=true; msg("カチッ！小箱が開いた。中をのぞいてみよう。"); sfx.open(); refreshDetail();
+      });
+    } else if(!S.batteryTaken){
+      X.textContent="小箱の中に電池が入っている！";
+      btn("🔋 電池を取る",()=>{ S.batteryTaken=true; addItem("battery"); msg("電池を手に入れた！電池が必要なものは…懐中電灯かな？ソファもよく調べてみよう。"); sfx.pick(); refreshDetail(); });
+    } else { X.textContent="小箱は空っぽだ。"; }
+    closeBtn();
+  }
+  else if(oid==="sofa"){
+    T.textContent="🛋️ ソファ";
+    if(!S.flashlightTaken){
+      X.textContent="ふかふかのソファ。クッションの下をさぐると…懐中電灯が挟まっていた！ただし電池切れで光らない。";
+      btn("🔦 懐中電灯を取る",()=>{ S.flashlightTaken=true; addItem("flashlight"); msg("懐中電灯を手に入れた！電池と組み合わせれば光るはず。（アイテムを1つ選んで、もう1つをタップ）"); sfx.pick(); refreshDetail(); });
+    } else { X.textContent="ソファはもう何もない。座ると気持ちよさそうだけど、今は脱出が先だ。"; }
+    closeBtn();
+  }
+  else if(oid==="dark"){
+    T.textContent="🌑 デスク下の暗がり";
+    if(S.codeRevealed){
+      X.textContent="懐中電灯の光の中、デスク下の壁に数字が浮かんでいる。\n大きく「 7 3 9 2 」と書かれている。ドア横の金庫の番号はこれだ！";
+    } else {
+      X.textContent="デスクの下は真っ暗で何も見えない。光る懐中電灯で照らせば何か見えるかもしれない。\n（光る懐中電灯を作って、選んだ状態でここを調べよう）";
+      btn("🔦 光る懐中電灯で照らす",()=>{
+        if(selected!=="flashlight_lit"){ msg("まず電池＋懐中電灯を組み合わせて「光る懐中電灯」を作り、選んでから照らそう。"); sfx.ng(); return; }
+        S.codeRevealed=true; darkSpot.material=new THREE.MeshStandardMaterial({color:0xffe9a8,emissive:0x665522});
+        msg("光の中に数字「7392」が浮かび上がった！金庫で入力しよう。"); sfx.ok(); refreshDetail();
+      });
+    }
+    closeBtn();
+  }
+  else if(oid==="safe"){
+    T.textContent="🔢 金庫（数字錠）";
+    if(!S.safeOpen){
+      X.textContent=S.codeRevealed?"4桁の数字を入力しよう。ヒントはデスク下で見つけた「7392」だ。":"4桁の数字錠。番号の手がかりはまだ見つかっていない。部屋の暗い場所もよく調べてみよう。";
+      const disp=document.createElement("div"); disp.id="safeDisplay"; disp.textContent="____"; E.appendChild(disp);
+      const pad=document.createElement("div"); pad.className="pad";
+      let input="";
+      const upd=()=>{disp.textContent=(input+"____").slice(0,4);};
+      "123456789".split("").concat(["C","0","OK"]).forEach(k=>{
+        const b=document.createElement("button"); b.textContent=k;
+        b.onclick=()=>{
+          if(k==="C"){input="";}
+          else if(k==="OK"){
+            if(input==="7392"){ S.safeOpen=true; msg("ガチャン！金庫が開いた！"); sfx.open(); refreshDetail(); return; }
+            msg("ちがう番号みたいだ…。"); sfx.ng(); input="";
+          } else if(input.length<4){ input+=k; beep(600,.05); }
+          upd();
+        };
+        pad.appendChild(b);
+      });
+      E.appendChild(pad);
+    } else if(!S.exitKeyTaken){
+      X.textContent="金庫の中に重そうな鍵が入っている！";
+      btn("🗝️ 出口の鍵を取る",()=>{ S.exitKeyTaken=true; addItem("exitkey"); msg("出口の鍵を手に入れた！あとはドアだ！鍵を選んでドアを調べよう。"); sfx.pick(); refreshDetail(); });
+    } else { X.textContent="金庫は空っぽだ。"; }
+    closeBtn();
+  }
+  else if(oid==="door"){
+    T.textContent="🚪 出口のドア";
+    X.textContent=S.exitKeyTaken?"鍵穴がある。出口の鍵を使えば開くはずだ。\n（インベントリで出口の鍵を選んでからボタンを押してね）":"しっかり鍵がかかっている。鍵穴は古いタイプだ。どこかに鍵があるはず…。";
+    if(S.exitKeyTaken){
+      btn("🗝️ 出口の鍵で開ける",()=>{
+        if(selected!=="exitkey"){ msg("出口の鍵をインベントリで選んでからドアを調べよう。"); sfx.ng(); return; }
+        clearGame();
+      });
+    }
+    closeBtn();
+  }
+}
+function updateDots(){
+  const d=document.getElementById("colorDots"); if(!d)return;
+  d.textContent="●".repeat(S.colorSeq.length)+"○".repeat(4-S.colorSeq.length);
+}
+function pushColor(name){
+  const correct=["blue","green","red","yellow"];
+  S.colorSeq.push(name); beep(500+S.colorSeq.length*80,.08);
+  if(S.colorSeq.join(",")!==correct.slice(0,S.colorSeq.length).join(",")){
+    msg("順番がちがうみたい。絵画の星は 青→緑→赤→黄 だったね。リセットされたよ。"); sfx.ng(); S.colorSeq=[]; updateDots(); return;
+  }
+  updateDots();
+  if(S.colorSeq.length===4){
+    S.drawerOpen=true; drawer.position.x=3.82; msg("カチッ！色ボタンの鍵が開いた！引き出しの中を見てみよう。"); sfx.open(); refreshDetail();
+  } else { msg("ピッ。合っているみたい…その調子！（"+S.colorSeq.length+"/4）"); }
+}
+function clearGame(){
+  if(S.cleared)return; S.cleared=true; sfx.ok(); setTimeout(()=>sfx.ok(),250);
+  const sec=Math.floor((Date.now()-S.startTime)/1000);
+  const mm=String(Math.floor(sec/60)).padStart(2,"0"), ss=String(sec%60).padStart(2,"0");
+  document.getElementById("clearText").textContent="クリアタイムは "+mm+":"+ss+" だったよ。";
+  hideDetail(); document.getElementById("clearScreen").classList.remove("hidden");
+  msg("脱出成功！おめでとう🎉");
+}
+// Timer
+setInterval(()=>{
+  if(!S.started||S.cleared)return;
+  const sec=Math.floor((Date.now()-S.startTime)/1000);
+  document.getElementById("timer").textContent=String(Math.floor(sec/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0");
+},500);
+document.getElementById("startBtn").onclick=()=>{
+  document.getElementById("startScreen").style.display="none";
+  S.started=true; S.startTime=Date.now(); sfx.ok();
+  msg("閉じ込められちゃった…。まずは周りを見回して、絵画と本棚、デスクを調べてみよう。");
+};
+renderInv();
+</script>
+</body>
+</html>
